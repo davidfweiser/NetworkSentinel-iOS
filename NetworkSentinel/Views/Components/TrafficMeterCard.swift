@@ -52,11 +52,11 @@ struct TrafficMeterCard: View {
             Spacer(minLength: 8)
             // The series carries no timestamps, so this is the only x-axis there is.
             Text(traffic.window ?? "")
-                .font(.system(size: 10).monospaced())
+                .font(.ns(10).monospaced())
                 .foregroundStyle(NSTheme.muted)
                 .lineLimit(1)
             Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.ns(10, weight: .semibold))
                 .foregroundStyle(NSTheme.muted)
         }
     }
@@ -72,7 +72,7 @@ struct TrafficMeterCard: View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.ns(11, weight: .bold))
                     .foregroundStyle(tint)
                 // The server's own formatting — it settled the byte convention once (SI, the
                 // one link speeds and data caps use) and a second opinion here would
@@ -85,7 +85,7 @@ struct TrafficMeterCard: View {
                     .minimumScaleFactor(0.6)
             }
             Text(direction)
-                .font(.system(size: 9, weight: .medium))
+                .font(.ns(9, weight: .medium))
                 .textCase(.uppercase)
                 .tracking(0.9)
                 .foregroundStyle(NSTheme.muted)
@@ -102,7 +102,7 @@ struct TrafficMeterCard: View {
             .filter { !$0.isEmpty }
         if !parts.isEmpty {
             Text(parts.joined(separator: " · "))
-                .font(.system(size: 10).monospaced())
+                .font(.ns(10).monospaced())
                 .foregroundStyle(NSTheme.muted)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -116,7 +116,7 @@ struct TrafficMeterCard: View {
         Text(traffic.enabled == true
              ? "Measuring — the meter needs a moment before it can report a rate."
              : "Meter off — the server is not counting bytes on its interfaces.")
-            .font(.system(size: 12))
+            .font(.ns(12))
             .foregroundStyle(NSTheme.muted)
             .fixedSize(horizontal: false, vertical: true)
     }

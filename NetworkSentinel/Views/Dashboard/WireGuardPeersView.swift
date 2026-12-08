@@ -65,7 +65,7 @@ struct WireGuardPeersView: View {
                 Spacer(minLength: 8)
                 if let iface = peer.iface, !iface.isEmpty {
                     Text(iface)
-                        .font(.caption2.weight(.bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(NSTheme.signal)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
@@ -79,14 +79,14 @@ struct WireGuardPeersView: View {
             // traffic cannot cut a client's tunnel dead.
             if let endpoint = peer.endpoint, !endpoint.isEmpty {
                 Label(endpoint, systemImage: "arrow.left.arrow.right")
-                    .font(.caption.monospaced())
+                    .font(.footnote.monospaced())
                     .foregroundStyle(NSTheme.cyan)
                     .lineLimit(1)
             }
 
             if let allowed = peer.allowedIps, !allowed.isEmpty {
                 Label(allowed, systemImage: "checkmark.shield")
-                    .font(.caption.monospaced())
+                    .font(.footnote.monospaced())
                     .foregroundStyle(NSTheme.muted)
                     .lineLimit(2)
             }
@@ -94,7 +94,7 @@ struct WireGuardPeersView: View {
             HStack(spacing: 12) {
                 if let handshake = peer.handshake, !handshake.isEmpty {
                     Label(handshake, systemImage: "clock")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(NSTheme.muted)
                         .lineLimit(1)
                 }

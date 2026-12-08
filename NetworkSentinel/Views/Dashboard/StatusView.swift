@@ -108,8 +108,8 @@ struct StatusView: View {
             // The rail, where the console keeps it: leading edge, above everything. This
             // screen draws its own header instead of a navigation bar, so the button that
             // every other screen gets from `.consoleRailToolbar()` is placed by hand here.
-            ConsoleRailButton()
-                .foregroundStyle(NSTheme.text2)
+            ConsoleRailButton(standalone: true)
+                .foregroundStyle(NSTheme.text)
 
             Button {
                 showServers = true
@@ -119,13 +119,15 @@ struct StatusView: View {
                         .fill(asleep ? NSTheme.warning : (monitoring ? NSTheme.success : NSTheme.warning))
                         .frame(width: 7, height: 7)
                     Text(model.server?.name ?? "No server")
-                        .font(.system(size: 13, weight: .medium).monospaced())
+                        .font(.ns(15, weight: .semibold).monospaced())
                         .foregroundStyle(NSTheme.text)
                         .lineLimit(1)
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.ns(11, weight: .semibold))
                         .foregroundStyle(NSTheme.muted)
                 }
+                .frame(minHeight: nsMinTapTarget)
+                .contentShape(.rect)
             }
             .accessibilityLabel("Server: \(model.server?.name ?? "none"). Switch server.")
 
@@ -133,25 +135,30 @@ struct StatusView: View {
 
             if let clock = model.state?.clock {
                 Text(clock)
-                    .font(.system(size: 12).monospaced())
+                    .font(.ns(12).monospaced())
                     .foregroundStyle(NSTheme.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .contentTransition(.numericText())
             }
 
             Button {
                 Task { await model.refresh(silent: false) }
             } label: {
-                if model.isLoading || model.isRefreshing {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(chromeTint)
+                Group {
+                    if model.isLoading || model.isRefreshing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.ns(17, weight: .semibold))
+                            .foregroundStyle(chromeTint)
+                    }
                 }
+                .nsTapTarget()
             }
             .accessibilityLabel("Refresh")
         }
-        .frame(height: 38)
+        .frame(minHeight: nsMinTapTarget)
     }
 
     // MARK: - Verdict
@@ -171,7 +178,7 @@ struct StatusView: View {
                 .contentTransition(.numericText())
 
             Text(verdictLine)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.ns(13, weight: .semibold))
                 .textCase(.uppercase)
                 .tracking(1.2)
                 .foregroundStyle(verdictTint)
@@ -222,33 +229,33 @@ struct StatusView: View {
             VStack(alignment: .leading, spacing: 11) {
                 HStack(spacing: 8) {
                     Image(systemName: t.icon)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.ns(13, weight: .semibold))
                         .foregroundStyle(severity.color)
                     Text(t.type ?? severity.label)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.ns(11, weight: .semibold))
                         .textCase(.uppercase)
                         .tracking(0.8)
                         .foregroundStyle(severity.color)
                         .lineLimit(1)
                     Spacer(minLength: 6)
                     Text(t.time)
-                        .font(.system(size: 11).monospaced())
+                        .font(.ns(11).monospaced())
                         .foregroundStyle(NSTheme.mutedOnTint)
                 }
 
                 Text(t.title)
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.ns(19, weight: .semibold))
                     .foregroundStyle(NSTheme.text)
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 8) {
                     Text(t.isBlockable ? t.sourceIp : "This computer")
-                        .font(.system(size: 14, weight: .medium).monospaced())
+                        .font(.ns(14, weight: .medium).monospaced())
                         .foregroundStyle(NSTheme.cyan)
                         .lineLimit(1)
                     if let origin = t.origin, !origin.isEmpty {
                         Text(origin)
-                            .font(.system(size: 12))
+                            .font(.ns(12))
                             .foregroundStyle(NSTheme.mutedOnTint)
                             .lineLimit(1)
                     }
@@ -256,12 +263,12 @@ struct StatusView: View {
 
                 if let status = t.blockStatus, !status.isEmpty {
                     Text(status)
-                        .font(.system(size: 12))
+                        .font(.ns(12))
                         .foregroundStyle(verdictTint)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if let detail = t.detail, !detail.isEmpty {
                     Text(detail)
-                        .font(.system(size: 12))
+                        .font(.ns(12))
                         .foregroundStyle(NSTheme.mutedOnTint)
                         .lineLimit(2)
                 }
@@ -284,7 +291,7 @@ struct StatusView: View {
             // Host-local detections report loopback; the server refuses to firewall it, so a
             // block control here would be a hold that ends in an error toast.
             Label("On this host — there is no peer to firewall", systemImage: "desktopcomputer")
-                .font(.system(size: 12))
+                .font(.ns(12))
                 .foregroundStyle(NSTheme.mutedOnTint)
         } else if t.blockVerdict?.isBlocked == true {
             // Deliberately a state, not a release. This is the most prominent control on the
@@ -294,7 +301,7 @@ struct StatusView: View {
                 BlockBadge(verdict: .blocked)
                 Spacer(minLength: 0)
                 Button("Threats", action: onOpenThreats)
-                    .font(.caption.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .buttonStyle(.glass)
             }
         } else {
@@ -317,9 +324,9 @@ struct StatusView: View {
             }
             HStack(spacing: 8) {
                 Image(systemName: "hand.raised.fill")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.ns(14, weight: .semibold))
                 Text(active ? "Hold…" : "Hold to block \(t.sourceIp)")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.ns(15, weight: .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -385,14 +392,14 @@ struct StatusView: View {
                                 .fill(severity.color)
                                 .frame(width: 6, height: 6)
                             Text(t.title)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.ns(13, weight: .medium))
                                 .foregroundStyle(NSTheme.mutedOnTint)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 11)
-                        .padding(.vertical, 9)
+                        .frame(minHeight: nsMinTapTarget)
                         .background(NSTheme.row, in: .rect(cornerRadius: 14))
                         .overlay(
                             RoundedRectangle(cornerRadius: 14)
@@ -424,7 +431,7 @@ struct StatusView: View {
                 ActivityChart(points: activity, style: .compact)
             } else {
                 Text("Waiting for samples…")
-                    .font(.system(size: 12))
+                    .font(.ns(12))
                     .foregroundStyle(NSTheme.muted)
                     .frame(height: 46, alignment: .center)
             }
@@ -446,7 +453,9 @@ struct StatusView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(label)
-                .font(.system(size: 9, weight: .medium))
+                .font(.ns(11, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .textCase(.uppercase)
                 .tracking(0.9)
                 .foregroundStyle(NSTheme.muted)
@@ -541,16 +550,16 @@ struct StatusView: View {
         } label: {
             HStack(spacing: 7) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.ns(15, weight: .semibold))
                     .foregroundStyle(tint)
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.ns(14, weight: .semibold))
                     .foregroundStyle(NSTheme.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 34)
+            .padding(.vertical, 6)
             .contentTransition(.interpolate)
         }
         .buttonStyle(.glass)
@@ -582,27 +591,29 @@ struct StatusView: View {
     private func destinationRow(icon: String, tint: Color, title: String, value: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.ns(14, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 18)
             Text(title)
-                .font(.system(size: 15))
+                .font(.ns(16, weight: .medium))
                 .foregroundStyle(NSTheme.text)
             Spacer(minLength: 8)
             Text(value)
-                .font(.system(size: 12))
+                .font(.ns(13))
                 .foregroundStyle(NSTheme.muted)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Image(systemName: "chevron.right")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.ns(11, weight: .semibold))
                 .foregroundStyle(NSTheme.muted)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 13)
+        .frame(minHeight: 52)
         .background(NSTheme.row, in: .rect(cornerRadius: 18))
         .overlay(
             RoundedRectangle(cornerRadius: 18).stroke(NSTheme.border, lineWidth: 0.5)
         )
+        .contentShape(.rect)
     }
 
     /// The server's own summary when it publishes one (0.6.3+), because it is the only text
@@ -632,12 +643,12 @@ struct StatusView: View {
         VStack(alignment: .leading, spacing: 6) {
             if let err = model.lastError, !err.isEmpty {
                 Label(err, systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12))
+                    .font(.ns(12))
                     .foregroundStyle(NSTheme.danger)
                     .transition(.opacity)
             } else if let msg = model.state?.statusMessage, !msg.isEmpty {
                 Text(msg)
-                    .font(.system(size: 12))
+                    .font(.ns(12))
                     .foregroundStyle(NSTheme.muted)
                     .lineLimit(3)
                     .contentTransition(.opacity)
@@ -645,7 +656,7 @@ struct StatusView: View {
 
             if let priv = model.state?.firewall?.privilegeText, !priv.isEmpty {
                 Text(priv)
-                    .font(.system(size: 11))
+                    .font(.ns(11))
                     .foregroundStyle(NSTheme.muted)
                     .lineLimit(2)
             }

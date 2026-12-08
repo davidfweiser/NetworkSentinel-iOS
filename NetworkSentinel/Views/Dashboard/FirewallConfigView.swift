@@ -196,7 +196,7 @@ struct FirewallConfigView: View {
         } else if let error = model.hostScanError, rules.isEmpty {
             Section {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12))
+                    .font(.ns(12))
                     .foregroundStyle(NSTheme.warning)
                     .listRowBackground(NSTheme.row)
                 Button {
@@ -215,7 +215,7 @@ struct FirewallConfigView: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(NSTheme.text)
                         Text("It sends no rule list in \(model.state?.version.map { "version \($0)" } ?? "its state") and has no separate scan endpoint. The page comes from Linux and macOS servers on web 0.7 or newer, and from a Windows server on 0.7.4 or newer. Firewall & Block above still works.")
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(NSTheme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -264,7 +264,7 @@ struct FirewallConfigView: View {
             Spacer(minLength: 8)
             if let count {
                 Text("\(count)")
-                    .font(.caption.monospaced())
+                    .font(.footnote.monospaced())
                     .foregroundStyle(NSTheme.muted)
             }
         }
@@ -294,14 +294,14 @@ struct FirewallConfigView: View {
                 // the console and the desktop both carry, and the one that says at a glance
                 // how much of this firewall this app is responsible for.
                 Text(ownershipSummary)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(NSTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .listRowBackground(NSTheme.row)
 
                 LabeledContent {
                     Text(host.defaultInbound ?? "?")
-                        .font(.caption.monospaced())
+                        .font(.footnote.monospaced())
                         .foregroundStyle(host.dropsInboundByDefault ? NSTheme.success : NSTheme.warning)
                 } label: {
                     Text("Default inbound").foregroundStyle(NSTheme.text)
@@ -310,7 +310,7 @@ struct FirewallConfigView: View {
 
                 LabeledContent {
                     Text(host.defaultOutbound ?? "?")
-                        .font(.caption.monospaced())
+                        .font(.footnote.monospaced())
                         .foregroundStyle(NSTheme.muted)
                 } label: {
                     Text("Default outbound").foregroundStyle(NSTheme.text)
@@ -326,7 +326,7 @@ struct FirewallConfigView: View {
                         Spacer(minLength: 0)
                         if let at = host.scannedAt, !at.isEmpty, !rescanning {
                             Text(at)
-                                .font(.caption.monospaced())
+                                .font(.footnote.monospaced())
                                 .foregroundStyle(NSTheme.muted)
                         }
                     }
@@ -427,7 +427,7 @@ struct FirewallConfigView: View {
                 // Allow and Block are the same shape of row and opposite in effect, so the
                 // verb carries the colour rather than sitting in grey beside the name.
                 Text(rule.action ?? "Block")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.ns(9, weight: .bold))
                     .foregroundStyle(rule.isAllow ? NSTheme.success : NSTheme.danger)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
@@ -447,19 +447,19 @@ struct FirewallConfigView: View {
                     // Only ever set on a rule live on less than the whole machine, so it is
                     // worth the width when it appears at all.
                     Text(scope)
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.ns(9, weight: .bold))
                         .foregroundStyle(NSTheme.signal)
                 }
 
                 if let copies = rule.copiesText {
                     Text(copies)
-                        .font(.caption2.monospaced())
+                        .font(.caption.monospaced())
                         .foregroundStyle(NSTheme.muted)
                 }
 
                 if rule.isProtectedRule {
                     Text("THIS CONSOLE")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.ns(9, weight: .bold))
                         .foregroundStyle(NSTheme.warning)
                 }
             }
@@ -469,25 +469,25 @@ struct FirewallConfigView: View {
             // an empty cell reads as "nothing here" where the rule means "everything".
             HStack(spacing: 8) {
                 Text("\(rule.protocolText) · \(rule.portsText)")
-                    .font(.caption.monospaced())
+                    .font(.footnote.monospaced())
                     .foregroundStyle(NSTheme.accent)
                 Spacer(minLength: 0)
                 Label(
                     rule.direction ?? ((rule.inbound ?? true) ? "Inbound" : "Outbound"),
                     systemImage: (rule.inbound ?? true) ? "arrow.down.right" : "arrow.up.right"
                 )
-                .font(.caption2)
+                .font(.caption)
                 .foregroundStyle(NSTheme.muted)
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(rule.addressHeading)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(NSTheme.muted)
                 // Never truncated: a UFW rule's source list is the half of the row that
                 // decides who the rule is about, and the grid on the other two shows it whole.
                 Text(rule.addressesText)
-                    .font(.caption.monospaced())
+                    .font(.footnote.monospaced())
                     .foregroundStyle(NSTheme.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -497,13 +497,13 @@ struct FirewallConfigView: View {
                 // Who wrote it. On 0.7.4 this is the column that separates our own rules
                 // from UFW's and Docker's, so it is worth more than grey on a foreign row.
                 Text("Created by \(rule.originText)")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(rule.isForeignRule ? NSTheme.signal : NSTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if let expiry = rule.expiry, !expiry.isEmpty, expiry != "Permanent" {
                     Label(expiry, systemImage: "clock")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(NSTheme.warning)
                         .lineLimit(1)
                 }
@@ -517,25 +517,25 @@ struct FirewallConfigView: View {
                     // Same place, same reason as the protected row's word: the buttons are
                     // missing on purpose, and the notice at the top of the screen says why.
                     Text("read-only")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(NSTheme.muted)
                 } else if rule.isProtectedRule {
                     // Says why this row has no buttons, where the buttons would have been —
                     // the console's actions column carries the same word for the same reason.
                     Text("not removable")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(NSTheme.muted)
                 } else {
                     if rule.isEditable {
                         Button("Edit") {
                             editing = EditorTarget(rule: rule, prefill: nil, seedNote: nil)
                         }
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .buttonStyle(.borderless)
                         .foregroundStyle(NSTheme.accent)
                     }
                     Button("Delete") { pendingRemoval = rule }
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .buttonStyle(.borderless)
                         .foregroundStyle(NSTheme.danger)
                 }
@@ -602,22 +602,22 @@ struct FirewallConfigView: View {
                                 .lineLimit(1)
                             Spacer(minLength: 6)
                             Text(listener.covered ?? "Unknown")
-                                .font(.system(size: 9, weight: .bold))
+                                .font(.ns(9, weight: .bold))
                                 .foregroundStyle(exposureColor(listener.exposure))
                         }
                         HStack(spacing: 8) {
                             Text("\(listener.protocolName ?? "TCP") \(listener.port ?? "")")
-                                .font(.caption.monospaced())
+                                .font(.footnote.monospaced())
                                 .foregroundStyle(NSTheme.accent)
                             if let service = listener.service, !service.isEmpty {
                                 Text(service)
-                                    .font(.caption2)
+                                    .font(.caption)
                                     .foregroundStyle(NSTheme.muted)
                                     .lineLimit(1)
                             }
                             Spacer(minLength: 0)
                             Text(listener.address ?? "")
-                                .font(.caption2.monospaced())
+                                .font(.caption.monospaced())
                                 .foregroundStyle(NSTheme.muted)
                                 .lineLimit(1)
                         }
@@ -841,7 +841,7 @@ struct FirewallRuleEditor: View {
                 if let seedNote, stillSeeded {
                     Section {
                         Label(seedNote, systemImage: "antenna.radiowaves.left.and.right")
-                            .font(.system(size: 12))
+                            .font(.ns(12))
                             .foregroundStyle(NSTheme.signal)
                             .listRowBackground(NSTheme.row)
                     }
@@ -850,7 +850,7 @@ struct FirewallRuleEditor: View {
                 if let foreignEditNote {
                     Section {
                         Label(foreignEditNote, systemImage: "arrow.triangle.swap")
-                            .font(.system(size: 12))
+                            .font(.ns(12))
                             .foregroundStyle(NSTheme.signal)
                             .listRowBackground(NSTheme.row)
                     }
@@ -903,7 +903,7 @@ struct FirewallRuleEditor: View {
 
                 Section {
                     TextField("22   or  8000-8001   or  80, 443", text: $draft.ports)
-                        .font(.system(size: 15).monospaced())
+                        .font(.ns(15).monospaced())
                         .foregroundStyle(NSTheme.text)
                         .keyboardType(.numbersAndPunctuation)
                         .autocorrectionDisabled()
@@ -920,7 +920,7 @@ struct FirewallRuleEditor: View {
 
                 Section {
                     TextField("All IPv4, All IPv6   or  10.0.0.0/8", text: $draft.addresses)
-                        .font(.system(size: 15).monospaced())
+                        .font(.ns(15).monospaced())
                         .foregroundStyle(NSTheme.text)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -938,7 +938,7 @@ struct FirewallRuleEditor: View {
                 if let blocker {
                     Section {
                         Label(blocker, systemImage: "exclamationmark.triangle.fill")
-                            .font(.system(size: 12))
+                            .font(.ns(12))
                             .foregroundStyle(NSTheme.warning)
                             .listRowBackground(NSTheme.row)
                     }
@@ -947,7 +947,7 @@ struct FirewallRuleEditor: View {
                 if let serverError, !serverError.isEmpty {
                     Section {
                         Label(serverError, systemImage: "xmark.octagon.fill")
-                            .font(.system(size: 12))
+                            .font(.ns(12))
                             .foregroundStyle(NSTheme.danger)
                             .listRowBackground(NSTheme.row)
                     }

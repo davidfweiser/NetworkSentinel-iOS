@@ -27,7 +27,7 @@ struct ServersListView: View {
                                         .font(.body.weight(.semibold))
                                         .foregroundStyle(NSTheme.text)
                                     Text(server.displayHost)
-                                        .font(.caption.monospaced())
+                                        .font(.footnote.monospaced())
                                         .foregroundStyle(NSTheme.muted)
                                 }
 

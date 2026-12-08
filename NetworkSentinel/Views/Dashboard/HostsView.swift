@@ -147,7 +147,7 @@ struct HostRow: View {
                 Spacer()
                 if host.blocked == true {
                     Text("BLOCKED")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.ns(10, weight: .bold))
                         .foregroundStyle(NSTheme.danger)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -157,11 +157,11 @@ struct HostRow: View {
 
             HStack(spacing: 8) {
                 Text(host.ip)
-                    .font(.caption.monospaced())
+                    .font(.footnote.monospaced())
                     .foregroundStyle(NSTheme.cyan)
                 if let geo = host.geo, !geo.isEmpty {
                     Text("· \(geo)")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(NSTheme.muted)
                         .lineLimit(1)
                 }
@@ -174,14 +174,14 @@ struct HostRow: View {
                 Spacer()
                 if let threat = host.threat, !threat.isEmpty, severity > .none {
                     Text(threat)
-                        .font(.caption2.weight(.bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(severity.color)
                 }
             }
 
             if let last = host.lastSeen {
                 Text("Last seen \(last)")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(NSTheme.muted)
             }
         }
@@ -190,7 +190,7 @@ struct HostRow: View {
 
     private func metric(icon: String, text: String) -> some View {
         Label(text, systemImage: icon)
-            .font(.caption2)
+            .font(.caption)
             .foregroundStyle(NSTheme.muted)
             .labelStyle(.titleAndIcon)
     }

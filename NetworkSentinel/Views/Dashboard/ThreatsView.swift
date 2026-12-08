@@ -136,23 +136,23 @@ struct ThreatRow: View {
                     // The 0.4 suite reports seven new types; without an icon per kind a
                     // scrolled list reads as one undifferentiated wall of alerts.
                     Label(type, systemImage: threat.icon)
-                        .font(.caption.weight(.medium))
+                        .font(.footnote.weight(.medium))
                         .foregroundStyle(NSTheme.muted)
                         .lineLimit(1)
                 }
                 Spacer()
                 Text(threat.time)
-                    .font(.caption.monospaced())
+                    .font(.footnote.monospaced())
                     .foregroundStyle(NSTheme.muted)
             }
 
             Text(threat.title)
-                .font(.subheadline.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(NSTheme.text)
 
             if let detail = threat.detail, !detail.isEmpty {
                 Text(detail)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(NSTheme.muted)
                     .lineLimit(3)
             }
@@ -166,7 +166,7 @@ struct ThreatRow: View {
                     BlockBadge(verdict: verdict)
                     if let status = threat.blockStatus, !status.isEmpty {
                         Text(status)
-                            .font(.caption2)
+                            .font(.caption)
                             .foregroundStyle(NSTheme.muted)
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
@@ -178,12 +178,12 @@ struct ThreatRow: View {
             HStack {
                 if threat.isBlockable {
                     Label(threat.sourceIp, systemImage: "globe")
-                        .font(.caption.monospaced())
+                        .font(.subheadline.monospaced())
                         .foregroundStyle(NSTheme.cyan)
                 }
                 if let origin = threat.origin, !origin.isEmpty {
                     Text(threat.isBlockable ? "· \(origin)" : origin)
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(NSTheme.muted)
                         .lineLimit(1)
                 }
@@ -195,12 +195,12 @@ struct ThreatRow: View {
                     // Remote Computers does: re-blocking would only rewrite a rule in force.
                     if threat.blockVerdict?.isBlocked ?? isBlocked {
                         Button("Unblock", action: onUnblock)
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(NSTheme.success)
+                            .buttonStyle(.rowAction(NSTheme.success))
+                            .accessibilityLabel("Unblock \(threat.sourceIp)")
                     } else {
                         Button("Block", action: onBlock)
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(NSTheme.danger)
+                            .buttonStyle(.rowAction(NSTheme.danger))
+                            .accessibilityLabel("Block \(threat.sourceIp)")
                     }
                 }
             }

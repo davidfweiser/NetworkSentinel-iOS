@@ -137,11 +137,11 @@ struct CriticalBanner: View {
                 HStack(spacing: 6) {
                     Text("Critical").nsEyebrow()
                     Text(payload.serverName)
-                        .font(.system(size: 11))
+                        .font(.ns(11))
                         .foregroundStyle(NSTheme.muted)
                     if payload.extraCount > 0 {
                         Text("+\(payload.extraCount)")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.ns(11, weight: .semibold))
                             .foregroundStyle(severity.color)
                     }
                 }
@@ -152,7 +152,7 @@ struct CriticalBanner: View {
                 Text(payload.threat.isBlockable
                      ? payload.threat.sourceIp
                      : (payload.threat.type ?? "On this host"))
-                    .font(.system(size: 11).monospaced())
+                    .font(.ns(13).monospaced())
                     .foregroundStyle(NSTheme.cyan)
                     .lineLimit(1)
                 // Web 0.6.3+: an alarm that names an address should say whether that
@@ -161,7 +161,7 @@ struct CriticalBanner: View {
                 if let verdict = payload.threat.blockVerdict,
                    let status = payload.threat.blockStatus, !status.isEmpty {
                     Text(status)
-                        .font(.system(size: 10))
+                        .font(.ns(12))
                         .foregroundStyle(
                             verdict == .dryRun || verdict == .failed
                                 ? NSTheme.warning
@@ -181,16 +181,18 @@ struct CriticalBanner: View {
                 // after eight seconds is the worst place to put "release this address".
                 if payload.threat.isBlockable, payload.threat.blockVerdict?.isBlocked != true {
                     Button("Block", action: onBlock)
-                        .font(.caption.weight(.bold))
+                        .font(.subheadline.weight(.bold))
                         .buttonStyle(.glassProminent)
                         .tint(severity.color)
                 }
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(NSTheme.muted)
+                        .font(.ns(13, weight: .bold))
+                        .foregroundStyle(NSTheme.mutedOnTint)
+                        .nsTapTarget()
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss")
             }
         }
         .padding(14)
@@ -230,7 +232,7 @@ struct UnreachableView: View {
         NavigationStack {
             VStack(spacing: 20) {
                 Image(systemName: "wifi.exclamationmark")
-                    .font(.system(size: 44))
+                    .font(.ns(44))
                     .foregroundStyle(NSTheme.warning)
 
                 Text("Can't reach server")
@@ -242,7 +244,7 @@ struct UnreachableView: View {
                         .font(.headline)
                         .foregroundStyle(NSTheme.text)
                     Text(s.displayHost)
-                        .font(.caption.monospaced())
+                        .font(.footnote.monospaced())
                         .foregroundStyle(NSTheme.muted)
                 }
 
@@ -503,11 +505,20 @@ extension EnvironmentValues {
 /// rail, and where a phone's thumb expects a menu.
 struct ConsoleRailButton: View {
     @Environment(\.consoleRail) private var rail
+    /// A navigation bar sizes its own buttons. Outside one — the Dashboard draws its own
+    /// header — the glyph has to bring a full-size touch area with it.
+    var standalone: Bool = false
 
     var body: some View {
         Button(action: rail.open) {
             Image(systemName: "sidebar.leading")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.ns(17, weight: .semibold))
+                .frame(
+                    minWidth: standalone ? nsMinTapTarget : nil,
+                    minHeight: standalone ? nsMinTapTarget : nil,
+                    alignment: .leading
+                )
+                .contentShape(.rect)
         }
         .accessibilityLabel("Console menu")
     }

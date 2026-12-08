@@ -25,7 +25,7 @@ struct DataFlowView: View {
                     meterControl
                     if let status = traffic.status ?? settings?.trafficStatus, !status.isEmpty {
                         Text(status)
-                            .font(.system(size: 11))
+                            .font(.ns(11))
                             .foregroundStyle(NSTheme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -34,7 +34,7 @@ struct DataFlowView: View {
                     // appearing and this screen opening — the card is what links here, and it
                     // is not drawn without one.
                     Text("This server does not report a bandwidth meter.")
-                        .font(.system(size: 13))
+                        .font(.ns(13))
                         .foregroundStyle(NSTheme.muted)
                 }
             }
@@ -59,7 +59,7 @@ struct DataFlowView: View {
                 Text("Now").nsEyebrow()
                 Spacer()
                 Text(traffic.window ?? "")
-                    .font(.system(size: 10).monospaced())
+                    .font(.ns(10).monospaced())
                     .foregroundStyle(NSTheme.muted)
             }
 
@@ -94,7 +94,7 @@ struct DataFlowView: View {
                 .fill(filled ? tint.opacity(0.45) : tint)
                 .frame(width: 12, height: filled ? 8 : 2)
             Text(text)
-                .font(.system(size: 10))
+                .font(.ns(10))
                 .foregroundStyle(NSTheme.muted)
         }
     }
@@ -115,7 +115,7 @@ struct DataFlowView: View {
 
             if let average = traffic.monthDailyAverage, !average.isEmpty {
                 Text(average)
-                    .font(.system(size: 11))
+                    .font(.ns(11))
                     .foregroundStyle(NSTheme.muted)
             }
 
@@ -156,13 +156,13 @@ struct DataFlowView: View {
         )) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Count bytes")
-                    .font(.system(size: 15))
+                    .font(.ns(15))
                     .foregroundStyle(NSTheme.text)
                 // Worth saying before the switch is thrown: the history does not appear
                 // retroactively, so turning it on to answer a question about last week
                 // cannot work and the empty chart afterwards looks like a fault.
                 Text("Counters start from zero — there is no history before the meter is switched on.")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(NSTheme.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -194,7 +194,7 @@ struct DataFlowView: View {
     private func readout(_ value: String, label: String, tint: Color, icon: String) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 12, weight: .bold))
+                .font(.ns(12, weight: .bold))
                 .foregroundStyle(tint)
             Text(value)
                 .font(.readout(22, weight: .bold))
@@ -203,7 +203,7 @@ struct DataFlowView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text(label)
-                .font(.system(size: 10))
+                .font(.ns(10))
                 .foregroundStyle(NSTheme.muted)
         }
         .accessibilityElement(children: .combine)
@@ -213,10 +213,10 @@ struct DataFlowView: View {
         HStack(spacing: 4) {
             Circle().fill(tint).frame(width: 6, height: 6)
             Text(value ?? "—")
-                .font(.system(size: 12, weight: .semibold).monospaced())
+                .font(.ns(12, weight: .semibold).monospaced())
                 .foregroundStyle(NSTheme.text)
             Text(label)
-                .font(.system(size: 10))
+                .font(.ns(10))
                 .foregroundStyle(NSTheme.muted)
         }
         .accessibilityElement(children: .combine)
@@ -224,7 +224,7 @@ struct DataFlowView: View {
 
     private func emptyLine(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 12))
+            .font(.ns(12))
             .foregroundStyle(NSTheme.muted)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -250,17 +250,17 @@ struct BytesBarChart: View {
             HStack(spacing: 8) {
                 if let selected {
                     Text(selected.label)
-                        .font(.system(size: 11, weight: .semibold).monospaced())
+                        .font(.ns(11, weight: .semibold).monospaced())
                         .foregroundStyle(NSTheme.text)
                     Text(selected.inText ?? "—")
-                        .font(.system(size: 11).monospaced())
+                        .font(.ns(11).monospaced())
                         .foregroundStyle(NSTheme.cyan)
                     Text(selected.outText ?? "—")
-                        .font(.system(size: 11).monospaced())
+                        .font(.ns(11).monospaced())
                         .foregroundStyle(NSTheme.signal)
                 } else {
                     Text("Touch a bar for its totals")
-                        .font(.system(size: 11))
+                        .font(.ns(11))
                         .foregroundStyle(NSTheme.muted)
                 }
                 Spacer()
@@ -288,7 +288,7 @@ struct BytesBarChart: View {
                 // the scrub readout name the rest.
                 AxisMarks(values: [buckets.first?.label, buckets.last?.label].compactMap { $0 }) {
                     AxisValueLabel()
-                        .font(.system(size: 9))
+                        .font(.ns(9))
                         .foregroundStyle(NSTheme.muted)
                 }
             }
