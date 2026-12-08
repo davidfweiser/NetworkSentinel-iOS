@@ -747,3 +747,354 @@ struct ConsoleSearchField: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(NSTheme.border, lineWidth: 1))
     }
 }
+
+// MARK: - Breakdowns
+//
+// A list of two hundred connections answers "what is this one doing" and nothing else. The
+// questions people actually open the app with are about the whole list — how much of this is
+// nginx, how many of these are blocked, which country is most of it — and a list only answers
+// those by being counted. These two shapes do the counting: a share bar for a handful of
+// categories that add up to the whole, ranked bars for a long tail where only the top matters.
+//
+// Both are filters as well as readings. Tapping a part narrows the list under it to that part,
+// and tapping it again lets go — the chart and the list are one control, not a picture above a
+// table.
+
+/// One counted part of a list.
+struct BreakdownItem: Identifiable, Equatable {
+    let id: String
+    let label: String
+    let count: Int
+    var tint: Color = NSTheme.accent
+}
+
+/// A single bar split by share, with a legend that carries the numbers. For categories that
+/// are few, fixed and add up to everything: severities, Allow against Block.
+struct ConsoleShareBar: View {
+    let items: [BreakdownItem]
+    var selected: String?
+    var onSelect: ((String) -> Void)?
+
+    private var total: Int { items.reduce(0) { $0 + $1.count } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            GeometryReader { geo in
+                let live = items.filter { $0.count > 0 }
+                let gaps = CGFloat(max(live.count - 1, 0)) * 2
+                let usable = max(geo.size.width - gaps, 0)
+                HStack(spacing: 2) {
+                    if live.isEmpty {
+                        Capsule().fill(Color.white.opacity(0.08))
+                    }
+                    ForEach(live) { item in
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(item.tint)
+                            .opacity(dimmed(item) ? 0.25 : 1)
+                            // A floor, so one Critical among two hundred Lows is still a
+                            // visible sliver rather than a rounding error.
+                            .frame(width: max(usable * CGFloat(item.count) / CGFloat(max(total, 1)), 4))
+                    }
+                }
+                .frame(width: geo.size.width, alignment: .leading)
+                .clipShape(.capsule)
+            }
+            .frame(height: 8)
+
+            HStack(spacing: 6) {
+                ForEach(items) { item in
+                    legend(item)
+                }
+            }
+        }
+        .animation(.snappy(duration: 0.3), value: items)
+        .animation(.snappy(duration: 0.2), value: selected)
+    }
+
+    private func dimmed(_ item: BreakdownItem) -> Bool {
+        selected != nil && selected != item.id
+    }
+
+    @ViewBuilder
+    private func legend(_ item: BreakdownItem) -> some View {
+        let isSelected = selected == item.id
+        let label = VStack(alignment: .leading, spacing: 1) {
+            Text("\(item.count)")
+                .font(.readout(20, weight: .bold))
+                .foregroundStyle(item.count > 0 ? item.tint : NSTheme.dim)
+                .contentTransition(.numericText())
+            Text(item.label)
+                .font(.system(size: 10, weight: .medium))
+                .textCase(.uppercase)
+                .tracking(0.6)
+                .foregroundStyle(NSTheme.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(isSelected ? item.tint.opacity(0.16) : Color.clear, in: .rect(cornerRadius: 10))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(isSelected ? item.tint.opacity(0.5) : Color.clear, lineWidth: 1)
+        )
+        .opacity(dimmed(item) ? 0.5 : 1)
+        .contentShape(.rect)
+
+        if let onSelect {
+            Button { onSelect(item.id) } label: { label }
+                .buttonStyle(.plain)
+                .disabled(item.count == 0)
+                .accessibilityLabel("\(item.count) \(item.label)")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+        } else {
+            label.accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// Ranked horizontal bars — the top few of a long tail, each against the largest. For
+/// categories that are many and open-ended: processes, countries, threat types.
+struct ConsoleRankedBars: View {
+    let items: [BreakdownItem]
+    var selected: String?
+    var onSelect: ((String) -> Void)?
+
+    private var peak: Int { max(items.map(\.count).max() ?? 1, 1) }
+
+    var body: some View {
+        VStack(spacing: 2) {
+            ForEach(items) { item in
+                row(item)
+            }
+        }
+        .animation(.snappy(duration: 0.3), value: items)
+        .animation(.snappy(duration: 0.2), value: selected)
+    }
+
+    @ViewBuilder
+    private func row(_ item: BreakdownItem) -> some View {
+        let isSelected = selected == item.id
+        let dimmed = selected != nil && !isSelected
+        let label = HStack(spacing: 10) {
+            Text(item.label)
+                .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                .foregroundStyle(NSTheme.text)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(width: 136, alignment: .leading)
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.06))
+                    Capsule()
+                        .fill(item.tint)
+                        .frame(width: max(geo.size.width * CGFloat(item.count) / CGFloat(peak), 4))
+                }
+            }
+            .frame(height: 7)
+
+            Text("\(item.count)")
+                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .foregroundStyle(NSTheme.text2)
+                .frame(minWidth: 26, alignment: .trailing)
+
+            if onSelect != nil {
+                Image(systemName: isSelected ? "xmark.circle.fill" : "line.3.horizontal.decrease")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(isSelected ? item.tint : NSTheme.dim)
+                    .frame(width: 14)
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 7)
+        .background(isSelected ? item.tint.opacity(0.14) : Color.clear, in: .rect(cornerRadius: 9))
+        .opacity(dimmed ? 0.45 : 1)
+        .contentShape(.rect)
+
+        if let onSelect {
+            Button { onSelect(item.id) } label: { label }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(item.label), \(item.count)")
+                .accessibilityHint(isSelected ? "Showing only this. Tap to show everything." : "Tap to show only this.")
+        } else {
+            label.accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// The card a breakdown sits in at the top of a list: what is being counted, a menu to count
+/// it a different way, and the chart. Collapsible, because once you have narrowed the list the
+/// rows are what you want the screen for.
+struct ConsoleBreakdownCard<Trailing: View, Content: View>: View {
+    let title: String
+    var subtitle: String?
+    @Binding var expanded: Bool
+    @ViewBuilder var trailing: Trailing
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Button {
+                    withAnimation(.snappy(duration: 0.25)) { expanded.toggle() }
+                } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 7) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(NSTheme.dim)
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(title)
+                                .font(.system(size: 11, weight: .semibold))
+                                .textCase(.uppercase)
+                                .tracking(0.9)
+                                .foregroundStyle(NSTheme.muted)
+                            if let subtitle, !subtitle.isEmpty {
+                                Text(subtitle)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(NSTheme.text2)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                        }
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(title). \(expanded ? "Collapse" : "Expand")")
+
+                Spacer(minLength: 6)
+                trailing
+            }
+
+            if expanded {
+                content
+                    .transition(.opacity)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 13)
+        .background(NSTheme.card.opacity(0.85), in: .rect(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(NSTheme.border, lineWidth: 1))
+    }
+}
+
+extension ConsoleBreakdownCard where Trailing == EmptyView {
+    init(
+        title: String,
+        subtitle: String? = nil,
+        expanded: Binding<Bool>,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self._expanded = expanded
+        self.trailing = EmptyView()
+        self.content = content()
+    }
+}
+
+/// The small "counted by" menu in a breakdown card's corner.
+struct ConsoleDimensionMenu<Value: Hashable>: View {
+    let options: [Value]
+    @Binding var selection: Value
+    let label: (Value) -> String
+
+    var body: some View {
+        Menu {
+            Picker("Break down by", selection: $selection) {
+                ForEach(options, id: \.self) { Text(label($0)).tag($0) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(label(selection))
+                    .font(.system(size: 12, weight: .semibold))
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+            }
+            .foregroundStyle(NSTheme.accent)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(NSTheme.accentSoft, in: .capsule)
+        }
+        .accessibilityLabel("Break down by \(label(selection))")
+    }
+}
+
+/// The filter a breakdown applied, shown above the rows it narrowed — so a list that suddenly
+/// has four rows in it says why, and the way back is on the same line.
+struct ConsoleActiveFilter: View {
+    let text: String
+    var tint: Color = NSTheme.accent
+    var onClear: () -> Void
+
+    var body: some View {
+        Button(action: onClear) {
+            HStack(spacing: 6) {
+                Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                Text(text)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .lineLimit(1)
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .opacity(0.8)
+            }
+            .foregroundStyle(tint)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(tint.opacity(0.14), in: .capsule)
+            .overlay(Capsule().stroke(tint.opacity(0.3), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Showing \(text). Clear filter.")
+    }
+}
+
+extension Array {
+    /// Counts the elements by a key and returns the largest groups first — the reduction every
+    /// breakdown on every screen is. Ties keep alphabetical order so a chart does not reshuffle
+    /// between two polls that counted the same things.
+    func breakdown(
+        top limit: Int = 5,
+        tint: Color = NSTheme.accent,
+        by key: (Element) -> String?
+    ) -> [BreakdownItem] {
+        var counts: [String: Int] = [:]
+        for element in self {
+            guard let k = key(element)?.trimmingCharacters(in: .whitespaces), !k.isEmpty else { continue }
+            counts[k, default: 0] += 1
+        }
+        return counts
+            .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+            .prefix(limit)
+            .map { BreakdownItem(id: $0.key, label: $0.key, count: $0.value, tint: tint) }
+    }
+}
+
+/// The one word of a geo summary worth counting by.
+///
+/// The server sends a sentence — `Ashburn · United States · Nimbus Cloud` — built from
+/// whichever of city, country and ISP the lookup returned. The country is the part that
+/// groups: forty connections to forty cities in one country are one fact, not forty.
+enum GeoPlace {
+    static func of(_ geo: String?) -> String? {
+        guard let geo = geo?.trimmingCharacters(in: .whitespaces), !geo.isEmpty else { return nil }
+        let lower = geo.lowercased()
+        // The server's own words for an address it never looks up, and for a lookup that
+        // came back empty.
+        if lower.contains("local network") || lower.hasPrefix("lan") { return "Local network" }
+        if lower.contains("this computer") || lower.hasPrefix("localhost") { return "This computer" }
+        if lower.contains("unknown") || lower.contains("unavailable") || lower.hasPrefix("host:") {
+            return "Unknown"
+        }
+        let parts = geo.components(separatedBy: " · ").filter { !$0.isEmpty }
+        // City · Country · ISP when all three came back. With two, the city is the part
+        // most often missing, which leaves the country first.
+        if parts.count >= 3 { return parts[1] }
+        return parts.first
+    }
+}

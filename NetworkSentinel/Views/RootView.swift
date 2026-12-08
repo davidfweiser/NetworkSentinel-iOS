@@ -314,6 +314,9 @@ struct MainTabView: View {
     /// The Firewall tab's stack, as a path — Open Ports, Firewall & Block and Allowlist are
     /// rail entries in the console, so the rail has to be able to push straight to one.
     @State private var firewallPath: [FirewallRoute] = []
+    /// The Settings tab's stack. Empty is the menu of groups; the Dashboard's Enforcement and
+    /// Detection rows push the group they summarise rather than leaving you to find it.
+    @State private var settingsPath: [SettingsGroupID] = []
 
     /// Chrome follows the network: interactive blue when things are calm, the severity
     /// colour once a High or Critical threat is live.
@@ -334,7 +337,11 @@ struct MainTabView: View {
                 StatusView(
                     showServers: $showServers,
                     onOpenThreats: { tab = 1 },
-                    onOpenSettings: { tab = 4 }
+                    onOpenSettings: { group in
+                        settingsPath = [group]
+                        tab = 4
+                    },
+                    onOpen: open
                 )
             }
 
@@ -365,7 +372,7 @@ struct MainTabView: View {
             }
 
             Tab("Settings", systemImage: "gearshape", value: 4) {
-                SettingsView()
+                SettingsView(path: $settingsPath)
             }
         }
         // Reading a dense table on a phone is worth more than a permanent tab bar.
@@ -458,6 +465,7 @@ struct MainTabView: View {
             firewallPath = [.dnsBlocked]
             tab = 3
         case .settings:
+            settingsPath = []
             tab = 4
         case .help:
             // Help is a page under Settings in the console, and a sheet here: pushing it into

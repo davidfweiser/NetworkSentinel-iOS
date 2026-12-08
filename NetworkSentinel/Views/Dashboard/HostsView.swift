@@ -1,19 +1,58 @@
 import SwiftUI
 import UIKit
 
+/// **Remote Computers** — every machine this one has talked to.
+///
+/// Over the rows: how many of them are blocked, how many the server has flagged and nothing
+/// is stopping, and where in the world most of them are. Each is a filter on the list below.
 struct HostsView: View {
     @Environment(AppModel.self) private var model
     /// Set when this list is one half of the Traffic tab; nil when it stands alone.
     var mode: Binding<TrafficMode>?
     @State private var query = ""
-    @State private var showBlockedOnly = false
+    @State private var standing: Standing?
+    @State private var placeFilter: String?
     @State private var confirmBlock: HostInfo?
     @State private var confirmUnblock: HostInfo?
+    @AppStorage("hosts.sort") private var sort = Sort.active
+    @AppStorage("breakdown.hosts.expanded") private var breakdownExpanded = true
+
+    /// Where a machine stands with the firewall. Three buckets that add up to every host.
+    enum Standing: String, CaseIterable {
+        case flagged = "Flagged"
+        case blocked = "Blocked"
+        case clean = "Clean"
+
+        var tint: Color {
+            switch self {
+            case .flagged: return NSTheme.warning
+            case .blocked: return NSTheme.danger
+            case .clean: return NSTheme.signal
+            }
+        }
+
+        static func of(_ h: HostInfo) -> Standing {
+            if h.blocked == true { return .blocked }
+            return ThreatSeverity.from(level: h.threat, levelNum: h.threatLevel) > .none ? .flagged : .clean
+        }
+    }
+
+    enum Sort: String, CaseIterable {
+        case active = "Most Active Now"
+        case total = "Most Connections Overall"
+        case threat = "Highest Threat"
+        case name = "Name"
+    }
+
+    private var all: [HostInfo] { model.state?.hosts ?? [] }
 
     private var hosts: [HostInfo] {
-        var list = model.state?.hosts ?? []
-        if showBlockedOnly {
-            list = list.filter { $0.blocked == true }
+        var list = all
+        if let standing {
+            list = list.filter { Standing.of($0) == standing }
+        }
+        if let placeFilter {
+            list = list.filter { (GeoPlace.of($0.geo) ?? "Unknown") == placeFilter }
         }
         if !query.isEmpty {
             let q = query.lowercased()
@@ -25,13 +64,91 @@ struct HostsView: View {
                     || ($0.threat?.lowercased().contains(q) ?? false)
             }
         }
-        return list.sorted { ($0.active ?? 0) > ($1.active ?? 0) }
+        switch sort {
+        case .active:
+            return list.sorted { ($0.active ?? 0) > ($1.active ?? 0) }
+        case .total:
+            return list.sorted { ($0.total ?? 0) > ($1.total ?? 0) }
+        case .threat:
+            return list.sorted {
+                let l = ThreatSeverity.from(level: $0.threat, levelNum: $0.threatLevel)
+                let r = ThreatSeverity.from(level: $1.threat, levelNum: $1.threatLevel)
+                return l != r ? l > r : ($0.active ?? 0) > ($1.active ?? 0)
+            }
+        case .name:
+            return list.sorted {
+                ($0.name ?? $0.ip).localizedStandardCompare($1.name ?? $1.ip) == .orderedAscending
+            }
+        }
+    }
+
+    private var isFiltered: Bool { standing != nil || placeFilter != nil }
+
+    @ViewBuilder
+    private var breakdown: some View {
+        let flagged = all.count { Standing.of($0) == .flagged }
+        VStack(alignment: .leading, spacing: 8) {
+            ConsoleBreakdownCard(
+                title: "\(all.count) computer\(all.count == 1 ? "" : "s")",
+                subtitle: flagged > 0
+                    ? "\(flagged) flagged and not blocked"
+                    : "Nothing flagged that is not already blocked",
+                expanded: $breakdownExpanded
+            ) {
+                ConsoleShareBar(
+                    items: Standing.allCases.map { s in
+                        BreakdownItem(
+                            id: s.rawValue,
+                            label: s.rawValue,
+                            count: all.count { Standing.of($0) == s },
+                            tint: s.tint
+                        )
+                    },
+                    selected: standing?.rawValue,
+                    onSelect: { id in
+                        let picked = Standing(rawValue: id)
+                        standing = (standing == picked) ? nil : picked
+                    }
+                )
+
+                let places = all.breakdown(top: 5, tint: NSTheme.signal) { GeoPlace.of($0.geo) ?? "Unknown" }
+                if places.count > 1 {
+                    Divider().overlay(NSTheme.border)
+                    Text("By location")
+                        .font(.system(size: 10, weight: .semibold))
+                        .textCase(.uppercase)
+                        .tracking(0.8)
+                        .foregroundStyle(NSTheme.dim)
+                    ConsoleRankedBars(
+                        items: places,
+                        selected: placeFilter,
+                        onSelect: { id in placeFilter = (placeFilter == id) ? nil : id }
+                    )
+                }
+            }
+
+            if isFiltered {
+                HStack(spacing: 6) {
+                    if let standing {
+                        ConsoleActiveFilter(text: standing.rawValue, tint: standing.tint) {
+                            self.standing = nil
+                        }
+                    }
+                    if let placeFilter {
+                        ConsoleActiveFilter(text: placeFilter, tint: NSTheme.signal) {
+                            self.placeFilter = nil
+                        }
+                    }
+                }
+            }
+        }
     }
 
     var body: some View {
         NavigationStack {
+            let shown = hosts
             Group {
-                if hosts.isEmpty {
+                if all.isEmpty {
                     EmptyStateView(
                         icon: "network.slash",
                         title: "No hosts",
@@ -39,7 +156,22 @@ struct HostsView: View {
                     )
                 } else {
                     List {
-                        ForEach(hosts) { h in
+                        breakdown
+                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 10, trailing: 16))
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+
+                        if shown.isEmpty {
+                            Text("No matches")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(NSTheme.muted)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 36)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                        }
+
+                        ForEach(shown) { h in
                             HostRow(host: h)
                                 .listRowBackground(NSTheme.row)
                                 .listRowSeparatorTint(NSTheme.border)
@@ -92,11 +224,21 @@ struct HostsView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Toggle(isOn: $showBlockedOnly) {
-                        Image(systemName: showBlockedOnly ? "hand.raised.fill" : "hand.raised")
+                    Menu {
+                        Picker("Sort by", selection: $sort) {
+                            ForEach(Sort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        if isFiltered {
+                            Divider()
+                            Button("Show Everything", systemImage: "xmark.circle") {
+                                standing = nil
+                                placeFilter = nil
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "arrow.up.arrow.down.circle")
                     }
-                    .toggleStyle(.button)
-                    .tint(showBlockedOnly ? NSTheme.danger : NSTheme.muted)
+                    .accessibilityLabel("Sort computers")
                 }
             }
             .refreshable { await model.refresh(silent: false) }

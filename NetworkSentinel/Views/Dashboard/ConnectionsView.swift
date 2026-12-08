@@ -1,13 +1,51 @@
 import SwiftUI
 
+/// **Live Connections** — every open socket, under a count of what they add up to.
+///
+/// The card at the top answers the question a flat list of sockets cannot: what is most of
+/// this? By program, by where the far end is, by protocol or by state — whichever the menu in
+/// its corner is set to — and tapping a bar narrows the rows to that one thing.
 struct ConnectionsView: View {
     @Environment(AppModel.self) private var model
     /// Set when this list is one half of the Traffic tab; nil when it stands alone.
     var mode: Binding<TrafficMode>?
     @State private var query = ""
+    @State private var filter: String?
+    @AppStorage("breakdown.connections.by") private var dimension = Dimension.process
+    @AppStorage("breakdown.connections.expanded") private var breakdownExpanded = true
+
+    enum Dimension: String, CaseIterable {
+        case process = "Program"
+        case place = "Location"
+        case protocolName = "Protocol"
+        case state = "State"
+
+        func key(_ c: ConnectionInfo) -> String? {
+            switch self {
+            case .process: return c.process ?? "unknown"
+            case .place: return GeoPlace.of(c.geo) ?? "Unknown"
+            case .protocolName: return c.protocolName.uppercased()
+            case .state: return c.state ?? "—"
+            }
+        }
+
+        var tint: Color {
+            switch self {
+            case .process: return NSTheme.accent
+            case .place: return NSTheme.signal
+            case .protocolName: return NSTheme.cyan
+            case .state: return NSTheme.success
+            }
+        }
+    }
+
+    private var all: [ConnectionInfo] { model.state?.connections ?? [] }
 
     private var connections: [ConnectionInfo] {
-        var list = model.state?.connections ?? []
+        var list = all
+        if let filter {
+            list = list.filter { dimension.key($0) == filter }
+        }
         if !query.isEmpty {
             let q = query.lowercased()
             list = list.filter {
@@ -24,8 +62,9 @@ struct ConnectionsView: View {
 
     var body: some View {
         NavigationStack {
+            let shown = connections
             Group {
-                if connections.isEmpty {
+                if all.isEmpty {
                     EmptyStateView(
                         icon: "arrow.left.arrow.right",
                         title: "No connections",
@@ -33,7 +72,22 @@ struct ConnectionsView: View {
                     )
                 } else {
                     List {
-                        ForEach(connections.uniquedRows()) { row in
+                        breakdown
+                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 10, trailing: 16))
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+
+                        if shown.isEmpty {
+                            Text("No matches")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(NSTheme.muted)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 36)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                        }
+
+                        ForEach(shown.uniquedRows()) { row in
                             let c = row.value
                             ConnectionRow(connection: c) {
                                 if let ip = c.remoteAddress, !ip.isEmpty {
@@ -60,13 +114,42 @@ struct ConnectionsView: View {
                         TrafficModePicker(mode: mode)
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Text("\(connections.count)")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(NSTheme.muted)
-                }
             }
             .refreshable { await model.refresh(silent: false) }
+            // A filter names a value of one dimension; under another it would match nothing.
+            .onChange(of: dimension) { _, _ in filter = nil }
+        }
+    }
+
+    @ViewBuilder
+    private var breakdown: some View {
+        let items = all.breakdown(top: 6, tint: dimension.tint, by: dimension.key)
+        let programs = Set(all.map { $0.process ?? "unknown" }).count
+        VStack(alignment: .leading, spacing: 8) {
+            ConsoleBreakdownCard(
+                title: "\(all.count) connection\(all.count == 1 ? "" : "s")",
+                subtitle: "\(programs) program\(programs == 1 ? "" : "s") talking",
+                expanded: $breakdownExpanded
+            ) {
+                ConsoleDimensionMenu(
+                    options: Dimension.allCases,
+                    selection: $dimension,
+                    label: { $0.rawValue }
+                )
+            } content: {
+                ConsoleRankedBars(
+                    items: items,
+                    selected: filter,
+                    onSelect: { id in filter = (filter == id) ? nil : id }
+                )
+            }
+
+            if let filter {
+                ConsoleActiveFilter(
+                    text: "\(dimension.rawValue): \(filter) · \(connections.count)",
+                    tint: dimension.tint
+                ) { self.filter = nil }
+            }
         }
     }
 }

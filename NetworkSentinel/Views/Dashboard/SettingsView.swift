@@ -18,7 +18,90 @@ import SwiftUI
 /// is a phone's answer to forty-odd rows that fit on a 1400px desktop in one screen and take
 /// eleven scrolls here.
 struct SettingsView: View {
+    /// Owned by the tab view, so the Dashboard's Enforcement and Detection rows — and the
+    /// rail — can open a group directly instead of dropping you at the top of the menu.
+    @Binding var path: [SettingsGroupID]
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            SettingsPage(group: nil)
+                .navigationDestination(for: SettingsGroupID.self) { SettingsPage(group: $0) }
+        }
+    }
+}
+
+/// The console's groups, as places you can go.
+///
+/// One page of forty-odd rows fits a 1400px desktop and is eleven scrolls on a phone, most of
+/// them past paragraphs you were not looking for. So the page is a menu here: each group one
+/// line that says what state it is in — "6 of 8 on", "Auto-block armed (≥High)" — and its
+/// rows one tap behind it. The order, the titles and every row are still the console's.
+enum SettingsGroupID: String, Hashable, CaseIterable {
+    case server, monitoring, intrusion, dns, dnsFilter, wireGuard, suricata
+    case alerting, remoteAccess, autoBlock, allowlist, dangerZone, about
+
+    var title: String {
+        switch self {
+        case .server: return "Server"
+        case .monitoring: return "Monitoring"
+        case .intrusion: return "Intrusion detection"
+        case .dns: return "DNS hygiene"
+        case .dnsFilter: return "DNS filtering"
+        case .wireGuard: return "VPN (WireGuard)"
+        case .suricata: return "Signatures (Suricata)"
+        case .alerting: return "Alerting"
+        case .remoteAccess: return "Remote access"
+        case .autoBlock: return "Auto-block"
+        case .allowlist: return "Allowlist"
+        case .dangerZone: return "Danger zone"
+        case .about: return "About"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .server: return "server.rack"
+        case .monitoring: return "waveform.path.ecg"
+        case .intrusion: return "dot.radiowaves.left.and.right"
+        case .dns: return "magnifyingglass"
+        case .dnsFilter: return "line.3.horizontal.decrease.circle"
+        case .wireGuard: return "lock.shield"
+        case .suricata: return "doc.text.magnifyingglass"
+        case .alerting: return "bell.badge"
+        case .remoteAccess: return "globe"
+        case .autoBlock: return "hand.raised.fill"
+        case .allowlist: return "checkmark.shield"
+        case .dangerZone: return "exclamationmark.triangle.fill"
+        case .about: return "info.circle"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .server, .about: return NSTheme.muted
+        case .monitoring, .intrusion, .dns, .dnsFilter, .wireGuard, .suricata: return NSTheme.signal
+        case .alerting, .remoteAccess, .allowlist: return NSTheme.accent
+        case .autoBlock, .dangerZone: return NSTheme.danger
+        }
+    }
+
+    /// The menu's sections, in the console's order — a heading every few rows, so thirteen
+    /// lines read as four short lists.
+    static let sections: [(title: String?, groups: [SettingsGroupID])] = [
+        (nil, [.server]),
+        ("What it watches", [.monitoring, .intrusion, .dns, .dnsFilter, .wireGuard, .suricata]),
+        ("What it does about it", [.alerting, .remoteAccess, .autoBlock, .allowlist]),
+        (nil, [.dangerZone, .about])
+    ]
+}
+
+/// One screen of Settings: the menu when `group` is nil, that group's rows otherwise.
+///
+/// Both are the same view so that both own the same sheets and editors — a row behaves the
+/// same whether it was reached through the menu or turned up in a search on it.
+struct SettingsPage: View {
     @Environment(AppModel.self) private var model
+    let group: SettingsGroupID?
 
     @State private var query = ""
     @State private var showServers = false
@@ -32,41 +115,20 @@ struct SettingsView: View {
     private var settings: SettingsInfo? { model.state?.settings }
 
     var body: some View {
-        NavigationStack {
-            ConsoleScreen(severity: model.liveSeverity, load: model.activityLoad) {
-                ConsoleSearchField(text: $query, placeholder: "Filter settings…")
-
-                if model.isAsleep {
-                    SleepBanner { Task { await model.wakeConsole() } }
-                }
-
-                serverGroup
-                stalledCallout
-                monitoringGroup
-                intrusionGroup
-                dnsGroup
-                dnsFilterGroup
-                wireGuardGroup
-                suricataGroup
-                alertingGroup
-                remoteAccessGroup
-                autoBlockGroup
-                allowlistGroup
-                dangerZoneGroup
-                aboutGroup
-
-                if !query.isEmpty && !anyGroupMatches {
-                    Text("No setting matches “\(query)”.")
-                        .font(.system(size: 13))
-                        .foregroundStyle(NSTheme.dim)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .padding(.vertical, 28)
-                }
+        ConsoleScreen(severity: model.liveSeverity, load: model.activityLoad) {
+            if let group {
+                groupPage(group)
+            } else {
+                menu
             }
-            .navigationTitle("Settings")
-            .navigationBarTitleDisplayMode(.inline)
-            .consoleRailToolbar()
-            .toolbar {
+        }
+        .navigationTitle(group?.title ?? "Settings")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if group == nil {
+                ToolbarItem(placement: .topBarLeading) {
+                    ConsoleRailButton()
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     if let version = model.state?.version {
                         Text("v\(version)")
@@ -75,48 +137,302 @@ struct SettingsView: View {
                     }
                 }
             }
-            .refreshable { await model.refresh(silent: false) }
-            .sheet(isPresented: $showServers) {
-                NavigationStack {
-                    ServersListView()
-                        .toolbar {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button("Done") { showServers = false }
-                            }
+        }
+        .refreshable { await model.refresh(silent: false) }
+        .sheet(isPresented: $showServers) {
+            NavigationStack {
+                ServersListView()
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Done") { showServers = false }
                         }
-                }
-                .preferredColorScheme(.dark)
+                    }
             }
-            .sheet(isPresented: $showEditServer) {
-                if let server = model.server {
-                    ServerEditorView(mode: .edit(server))
-                        .preferredColorScheme(.dark)
-                }
-            }
-            .sheet(isPresented: $showChangePassword) {
-                ChangePasswordView()
+            .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $showEditServer) {
+            if let server = model.server {
+                ServerEditorView(mode: .edit(server))
                     .preferredColorScheme(.dark)
             }
-            .sheet(isPresented: $showWireGuardPeers) {
-                WireGuardPeersView(
-                    peers: settings?.wireGuardPeers ?? [],
-                    status: settings?.wireGuardStatus
-                )
+        }
+        .sheet(isPresented: $showChangePassword) {
+            ChangePasswordView()
                 .preferredColorScheme(.dark)
+        }
+        .sheet(isPresented: $showWireGuardPeers) {
+            WireGuardPeersView(
+                peers: settings?.wireGuardPeers ?? [],
+                status: settings?.wireGuardStatus
+            )
+            .preferredColorScheme(.dark)
+        }
+        .confirmationDialog(
+            "Remove every block rule?",
+            isPresented: $confirmRemoveAll,
+            titleVisibility: .visible
+        ) {
+            Button("Remove all rules", role: .destructive) {
+                Task { await model.removeAllRules() }
             }
-            .confirmationDialog(
-                "Remove every block rule?",
-                isPresented: $confirmRemoveAll,
-                titleVisibility: .visible
-            ) {
-                Button("Remove all rules", role: .destructive) {
-                    Task { await model.removeAllRules() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Deletes every Network Sentinel block rule — the access rule for this console is kept — and stops auto-block from re-adding them for 24 hours.")
+        }
+        .nsTextSettingAlert($textEdit, draft: $textEditDraft)
+    }
+
+    // MARK: - The menu
+
+    /// Every group this server has anything in, in the console's order.
+    private var groups: [GroupSpec] {
+        SettingsGroupID.allCases.map(spec).filter { !$0.rows.isEmpty }
+    }
+
+    private func spec(_ id: SettingsGroupID) -> GroupSpec {
+        switch id {
+        case .server: return serverGroup
+        case .monitoring: return monitoringGroup
+        case .intrusion: return intrusionGroup
+        case .dns: return dnsGroup
+        case .dnsFilter: return dnsFilterGroup
+        case .wireGuard: return wireGuardGroup
+        case .suricata: return suricataGroup
+        case .alerting: return alertingGroup
+        case .remoteAccess: return remoteAccessGroup
+        case .autoBlock: return autoBlockGroup
+        case .allowlist: return allowlistGroup
+        case .dangerZone: return dangerZoneGroup
+        case .about: return aboutGroup
+        }
+    }
+
+    @ViewBuilder
+    private var menu: some View {
+        let all = groups
+        ConsoleSearchField(text: $query, placeholder: "Search every setting…")
+
+        if model.isAsleep {
+            SleepBanner { Task { await model.wakeConsole() } }
+        }
+
+        if query.isEmpty {
+            stalledCallout
+            coverageCard
+
+            ForEach(Array(SettingsGroupID.sections.enumerated()), id: \.offset) { _, section in
+                let present = section.groups.compactMap { id in all.first { $0.id == id } }
+                if !present.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if let title = section.title {
+                            Text(title)
+                                .font(.system(size: 12, weight: .semibold))
+                                .textCase(.uppercase)
+                                .tracking(1.0)
+                                .foregroundStyle(NSTheme.dim)
+                                .padding(.leading, 4)
+                        }
+                        VStack(spacing: 0) {
+                            ForEach(Array(present.enumerated()), id: \.element.id) { index, spec in
+                                NavigationLink(value: spec.id) {
+                                    menuRow(spec)
+                                }
+                                .buttonStyle(.plain)
+                                if index < present.count - 1 {
+                                    Rectangle()
+                                        .fill(NSTheme.border)
+                                        .frame(height: 1)
+                                        .padding(.leading, 58)
+                                }
+                            }
+                        }
+                        .background(NSTheme.card, in: .rect(cornerRadius: 16))
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(NSTheme.border, lineWidth: 1))
+                    }
+                    .padding(.top, 6)
                 }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Deletes every Network Sentinel block rule — the access rule for this console is kept — and stops auto-block from re-adding them for 24 hours.")
             }
-            .nsTextSettingAlert($textEdit, draft: $textEditDraft)
+        } else {
+            // A search answers with rows, from whichever groups have them — the menu is how
+            // you browse, and nobody searching wants to be handed a list of places to look.
+            let hits = all.filter { !$0.rows.filter(matches).isEmpty }
+            ForEach(hits) { spec in
+                ConsoleSettingsGroup(title: spec.id.title) {
+                    rows(spec.rows.filter(matches))
+                }
+                .padding(.top, 8)
+            }
+            if hits.isEmpty {
+                Text("No setting matches “\(query)”.")
+                    .font(.system(size: 13))
+                    .foregroundStyle(NSTheme.dim)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 28)
+            }
+        }
+    }
+
+    private func menuRow(_ spec: GroupSpec) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: spec.id.icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(spec.id.tint)
+                .frame(width: 30, height: 30)
+                .background(spec.id.tint.opacity(0.14), in: .rect(cornerRadius: 8))
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(spec.id.title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(NSTheme.text)
+                Text(spec.summary)
+                    .font(.system(size: 13))
+                    .foregroundStyle(spec.hasWarning ? NSTheme.warning : NSTheme.text2)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+
+            Spacer(minLength: 8)
+
+            // The switches in the group, as lights: a glance says how much of it is on
+            // without the sentence beside it having to be read.
+            if spec.toggles.count > 1 {
+                HStack(spacing: 3) {
+                    ForEach(Array(spec.toggles.enumerated()), id: \.offset) { _, on in
+                        Circle()
+                            .fill(on ? spec.id.tint : Color.white.opacity(0.14))
+                            .frame(width: 5, height: 5)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(NSTheme.dim)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .contentShape(.rect)
+    }
+
+    /// How much of the machine is being watched, as one bar: a segment per detector, lit
+    /// when it is on and amber when it is on but the server says it is not running.
+    @ViewBuilder
+    private var coverageCard: some View {
+        let detectors = Detector.all(settings: settings, model: model)
+        if !detectors.isEmpty {
+            let on = detectors.count(where: \.isOn)
+            let stalled = detectors.count(where: \.isStalled)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(on)")
+                        .font(.readout(34, weight: .bold))
+                        .foregroundStyle(NSTheme.signal)
+                        .contentTransition(.numericText())
+                    Text("of \(detectors.count) detectors on")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(NSTheme.text2)
+                    Spacer(minLength: 0)
+                    if stalled > 0 {
+                        Text("\(stalled) not running")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(NSTheme.warning)
+                    }
+                }
+
+                HStack(spacing: 3) {
+                    ForEach(detectors) { d in
+                        Capsule()
+                            .fill(d.isStalled ? NSTheme.warning : (d.isOn ? NSTheme.signal : Color.white.opacity(0.10)))
+                            .frame(height: 6)
+                    }
+                }
+                .accessibilityHidden(true)
+
+                if let summary = settings?.autoBlockSummary, !summary.isEmpty {
+                    Label(summary, systemImage: "hand.raised.fill")
+                        .font(.system(size: 13))
+                        .foregroundStyle(NSTheme.text2)
+                        .lineLimit(2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(NSTheme.card, in: .rect(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(NSTheme.border, lineWidth: 1))
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    // MARK: - One group's page
+
+    @ViewBuilder
+    private func groupPage(_ id: SettingsGroupID) -> some View {
+        let spec = spec(id)
+        if model.isAsleep {
+            SleepBanner { Task { await model.wakeConsole() } }
+        }
+        if let note = spec.note, !note.isEmpty {
+            GroupNote(text: note)
+        }
+        if let secondNote = spec.secondNote, !secondNote.isEmpty {
+            GroupNote(text: secondNote)
+        }
+        if spec.rows.isEmpty {
+            Text("This server reports no settings in this group.")
+                .font(.system(size: 13))
+                .foregroundStyle(NSTheme.dim)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.vertical, 28)
+        }
+        rows(spec.rows)
+        if let footer = spec.footer, !footer.isEmpty {
+            ConsoleNote(text: footer)
+        }
+    }
+
+    private func rows(_ specs: [SettingRowSpec]) -> some View {
+        ForEach(specs) { spec in
+            ConsoleSettingRow(
+                title: spec.title,
+                detail: spec.detail,
+                status: spec.status,
+                statusIsWarning: spec.statusIsWarning
+            ) {
+                spec.control
+            }
+        }
+    }
+
+    /// The paragraph that explains why a group exists. Three lines of it, and the rest on
+    /// request: it is worth reading once, and it was costing half a screen on every visit.
+    private struct GroupNote: View {
+        let text: String
+        @State private var expanded = false
+
+        var body: some View {
+            Button {
+                withAnimation(.snappy(duration: 0.25)) { expanded.toggle() }
+            } label: {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(text)
+                        .font(.system(size: 13))
+                        .foregroundStyle(NSTheme.dim)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(expanded ? nil : 3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(expanded ? "Show less" : "Read more")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(NSTheme.accent)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(NSTheme.card, in: .rect(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(NSTheme.border, lineWidth: 1))
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -126,8 +442,7 @@ struct SettingsView: View {
     // app is not. Which server, and the credentials for it, come before anything the server
     // itself holds — every group below is meaningless until this one names a machine.
 
-    @ViewBuilder
-    private var serverGroup: some View {
+    private var serverGroup: GroupSpec {
         let rows = [
             row(
                 "server.pick", "Server",
@@ -178,7 +493,7 @@ struct SettingsView: View {
                 )
             )
         ]
-        group("Server", rows: rows)
+        return group(.server, rows: rows, summary: model.server.map { "\($0.name) · \($0.displayHost)" } ?? "No server")
     }
 
     // MARK: - On, but not running
@@ -190,7 +505,7 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var stalledCallout: some View {
-        if query.isEmpty, let stalled = Detector.all(settings: settings, model: model).first(where: \.isStalled) {
+        if let stalled = Detector.all(settings: settings, model: model).first(where: \.isStalled) {
             HStack(alignment: .top, spacing: 11) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 14, weight: .semibold))
@@ -223,8 +538,7 @@ struct SettingsView: View {
 
     // MARK: - Monitoring
 
-    @ViewBuilder
-    private var monitoringGroup: some View {
+    private var monitoringGroup: GroupSpec {
         let s = settings
         let rows: [SettingRowSpec?] = [
             toggleRow(
@@ -286,7 +600,7 @@ struct SettingsView: View {
                 isOn: s?.criticalAlertsEnabled
             ) { await model.setServerCriticalAlerts($0) }
         ]
-        group("Monitoring", rows: rows)
+        return group(.monitoring, rows: rows)
     }
 
     private static func refreshLabel(_ interval: TimeInterval) -> String {
@@ -295,8 +609,7 @@ struct SettingsView: View {
 
     // MARK: - Intrusion detection
 
-    @ViewBuilder
-    private var intrusionGroup: some View {
+    private var intrusionGroup: GroupSpec {
         let s = settings
         let rows: [SettingRowSpec?] = [
             toggleRow(
@@ -374,15 +687,14 @@ struct SettingsView: View {
                 )
             )
         ]
-        group("Intrusion detection", rows: rows)
+        return group(.intrusion, rows: rows)
     }
 
     private static let exfilChoices = [10, 50, 100, 250, 500, 1000, 2000]
 
     // MARK: - DNS hygiene
 
-    @ViewBuilder
-    private var dnsGroup: some View {
+    private var dnsGroup: GroupSpec {
         let s = settings
         let rows: [SettingRowSpec?] = [
             toggleRow(
@@ -405,8 +717,8 @@ struct SettingsView: View {
                 )
             )
         ]
-        group(
-            "DNS hygiene",
+        return group(
+            .dns,
             note: "Almost nothing connects without resolving a name first, so DNS is where a compromise usually shows earliest — and it is a standard exfiltration channel the exfiltration monitor cannot see, since that counts TCP socket bytes and DNS is UDP. Reads kernel flow events, so it needs root. Port 53 is detected as plaintext and 853 as DoT; DoH is HTTPS and can only be recognised when you list the resolver below.",
             rows: rows
         )
@@ -420,8 +732,7 @@ struct SettingsView: View {
     // nothing else in this app can decide where a tunnel client goes. A resolver that refuses
     // to answer can.
 
-    @ViewBuilder
-    private var dnsFilterGroup: some View {
+    private var dnsFilterGroup: GroupSpec {
         let s = settings
         let passwordSet = s?.dnsFilterPasswordSet ?? false
         let rows: [SettingRowSpec?] = [
@@ -483,8 +794,8 @@ struct SettingsView: View {
                 )
             ) : nil
         ]
-        group(
-            "DNS filtering",
+        return group(
+            .dnsFilter,
             note: "The only control in this app that can stop a connection before it is attempted. Everything else acts on a flow that already exists — and on a VPN gateway a client's forwarded traffic never becomes a tracked connection at all, so nothing else here can block where a client goes. Set up by the server's own setup-dns-filter.sh. A name-based block: a client that dials a hard-coded address never asks, so it is never refused.",
             rows: rows
         )
@@ -492,8 +803,7 @@ struct SettingsView: View {
 
     // MARK: - VPN (WireGuard)
 
-    @ViewBuilder
-    private var wireGuardGroup: some View {
+    private var wireGuardGroup: GroupSpec {
         let s = settings
         let peers = s?.wireGuardPeers ?? []
         let rows: [SettingRowSpec?] = [
@@ -532,8 +842,8 @@ struct SettingsView: View {
                 )
             ) : nil
         ]
-        group(
-            "VPN (WireGuard)",
+        return group(
+            .wireGuard,
             note: "WireGuard uses one unconnected UDP socket, so its peers never appear as connections and nothing else in this app can see them. This reads WireGuard's own state instead. Needs root. Only public keys are read — the interface private key and peer preshared keys are discarded and never stored.",
             rows: rows
         )
@@ -543,8 +853,7 @@ struct SettingsView: View {
 
     // MARK: - Signatures (Suricata)
 
-    @ViewBuilder
-    private var suricataGroup: some View {
+    private var suricataGroup: GroupSpec {
         let s = settings
         let rows: [SettingRowSpec?] = [
             toggleRow(
@@ -598,8 +907,8 @@ struct SettingsView: View {
                 )
             )
         ]
-        group(
-            "Signatures (Suricata)",
+        return group(
+            .suricata,
             note: "Connection heuristics see who is talking and how often, never what is being said. Suricata inspects the payload — run it alongside Network Sentinel and its alerts appear here as threats, with auto-block, the allowlist and webhooks all applying as usual.",
             rows: rows
         )
@@ -620,8 +929,7 @@ struct SettingsView: View {
     // phone being asleep or force-quit, so the device's own alert switches sit beside it
     // rather than in a section of their own.
 
-    @ViewBuilder
-    private var alertingGroup: some View {
+    private var alertingGroup: GroupSpec {
         let s = settings
         let rows: [SettingRowSpec?] = [
             textRow(
@@ -664,7 +972,13 @@ struct SettingsView: View {
                 )
             )
         ]
-        group("Alerting", rows: rows)
+        return group(
+            .alerting, rows: rows,
+            summary: [
+                (s?.webhookUrl?.isEmpty == false) ? "Webhook on" : "No webhook",
+                model.criticalAlertsEnabled ? "this device on" : "this device off"
+            ].joined(separator: " · ")
+        )
     }
 
     // MARK: - Remote access
@@ -673,8 +987,7 @@ struct SettingsView: View {
     // after the next restart. `httpsActive` is the only one that says what is actually on
     // the wire, which is why the group leads with it rather than with the toggle.
 
-    @ViewBuilder
-    private var remoteAccessGroup: some View {
+    private var remoteAccessGroup: GroupSpec {
         let s = settings
         let busy = s?.certIssueBusy ?? false
         let rows: [SettingRowSpec?] = [
@@ -836,15 +1149,16 @@ struct SettingsView: View {
                 )
             ) : nil
         ]
-        group(
-            "Remote access",
+        return group(
+            .remoteAccess,
             note: remoteAccessNote,
             // 0.7.22's, and drawn only where the server has the hostname row it points to.
             secondNote: (s?.publicHostname != nil)
                 ? "DuckDNS is only one way to get a name. If you already own a domain, point a record at this machine, use any certificate you like for it, and leave the DuckDNS rows empty."
                 : nil,
             rows: rows,
-            footer: "Exposing this console to the internet gives anyone who guesses the master password control of this machine's firewall. Prefer a VPN or Tailscale; if you do forward a port, forward only the HTTPS one and use a long unique password."
+            footer: "Exposing this console to the internet gives anyone who guesses the master password control of this machine's firewall. Prefer a VPN or Tailscale; if you do forward a port, forward only the HTTPS one and use a long unique password.",
+            summary: (s?.httpsEnabled == nil) ? nil : ((s?.httpsActive ?? false) ? "Connected over HTTPS" : "Connected over plain HTTP")
         )
     }
 
@@ -860,8 +1174,7 @@ struct SettingsView: View {
 
     // MARK: - Auto-block
 
-    @ViewBuilder
-    private var autoBlockGroup: some View {
+    private var autoBlockGroup: GroupSpec {
         let s = settings
         let rows: [SettingRowSpec?] = [
             toggleRow(
@@ -922,7 +1235,10 @@ struct SettingsView: View {
                 )
             }
         ]
-        group("Auto-block", rows: rows)
+        return group(
+            .autoBlock, rows: rows,
+            summary: s?.autoBlockSummary ?? ((s?.autoBlockEnabled ?? false) ? "On" : "Off — manual blocks only")
+        )
     }
 
     private static let expiryChoices = [0, 15, 60, 240, 720, 1440, 10080]
@@ -938,8 +1254,7 @@ struct SettingsView: View {
 
     // MARK: - Allowlist
 
-    @ViewBuilder
-    private var allowlistGroup: some View {
+    private var allowlistGroup: GroupSpec {
         let rows: [SettingRowSpec?] = [
             toggleRow(
                 "allowlistUseRemoteFeed", "Remote allowlist feed",
@@ -956,13 +1271,12 @@ struct SettingsView: View {
                 )
             )
         ]
-        group("Allowlist", rows: rows)
+        return group(.allowlist, rows: rows)
     }
 
     // MARK: - Danger zone
 
-    @ViewBuilder
-    private var dangerZoneGroup: some View {
+    private var dangerZoneGroup: GroupSpec {
         let rows: [SettingRowSpec?] = [
             row(
                 "removeAll", "Remove all firewall rules",
@@ -974,13 +1288,12 @@ struct SettingsView: View {
                 )
             )
         ]
-        group("Danger zone", rows: rows)
+        return group(.dangerZone, rows: rows, summary: "Remove every block rule")
     }
 
     // MARK: - About
 
-    @ViewBuilder
-    private var aboutGroup: some View {
+    private var aboutGroup: GroupSpec {
         let rows: [SettingRowSpec?] = [
             row(
                 "help", "Help",
@@ -1020,7 +1333,7 @@ struct SettingsView: View {
                 )
             )
         ]
-        group("About", rows: rows)
+        return group(.about, rows: rows, summary: "App \(Self.appVersion) · web \(model.state?.version ?? "—")")
     }
 
     private static var appVersion: String {
@@ -1041,7 +1354,38 @@ struct SettingsView: View {
         let detail: String
         var status: String?
         var statusIsWarning: Bool = false
+        /// Set on a switch row, so the menu can say how much of a group is on.
+        var isOn: Bool?
         let control: AnyView
+    }
+
+    /// A group as data: its rows, the paragraphs around them, and the one line the menu
+    /// prints for it.
+    private struct GroupSpec: Identifiable {
+        let id: SettingsGroupID
+        var note: String?
+        var secondNote: String?
+        let rows: [SettingRowSpec]
+        var footer: String?
+        /// Said instead of the switch count, where a group has a better sentence of its own.
+        var summaryOverride: String?
+
+        var toggles: [Bool] { rows.compactMap(\.isOn) }
+        var warnings: Int { rows.count(where: \.statusIsWarning) }
+        var hasWarning: Bool { warnings > 0 }
+
+        var summary: String {
+            if warnings > 0 {
+                return warnings == 1 ? "1 switched on but not running" : "\(warnings) switched on but not running"
+            }
+            if let summaryOverride, !summaryOverride.isEmpty { return summaryOverride }
+            let t = toggles
+            switch t.count {
+            case 0: return "\(rows.count) setting\(rows.count == 1 ? "" : "s")"
+            case 1: return t[0] ? "On" : "Off"
+            default: return "\(t.count(where: { $0 })) of \(t.count) on"
+            }
+        }
     }
 
     /// A switch row. Returns nil when the server did not send the field — which is the only
@@ -1062,6 +1406,7 @@ struct SettingsView: View {
             detail: detail,
             status: status,
             statusIsWarning: Self.statusReadsAsProblem(status, isOn: isOn),
+            isOn: isOn,
             control: AnyView(
                 ConsoleSwitch(isOn: Binding(
                     get: { isOn },
@@ -1154,41 +1499,22 @@ struct SettingsView: View {
 
     // MARK: - Groups
 
-    @ViewBuilder
     private func group(
-        _ title: String,
+        _ id: SettingsGroupID,
         note: String? = nil,
         secondNote: String? = nil,
         rows: [SettingRowSpec?],
-        footer: String? = nil
-    ) -> some View {
-        let visible = rows.compactMap { $0 }.filter(matches)
-        if !visible.isEmpty {
-            ConsoleSettingsGroup(title: title) {
-                // The note explains why the group exists at all, so it is dropped while
-                // filtering — a search result is a row, not a lecture.
-                if let note, !note.isEmpty, query.isEmpty {
-                    ConsoleNote(text: note)
-                }
-                if let secondNote, !secondNote.isEmpty, query.isEmpty {
-                    ConsoleNote(text: secondNote)
-                }
-                ForEach(visible) { spec in
-                    ConsoleSettingRow(
-                        title: spec.title,
-                        detail: spec.detail,
-                        status: spec.status,
-                        statusIsWarning: spec.statusIsWarning
-                    ) {
-                        spec.control
-                    }
-                }
-                if let footer, !footer.isEmpty, query.isEmpty {
-                    ConsoleNote(text: footer)
-                }
-            }
-            .padding(.top, 8)
-        }
+        footer: String? = nil,
+        summary: String? = nil
+    ) -> GroupSpec {
+        GroupSpec(
+            id: id,
+            note: note,
+            secondNote: secondNote,
+            rows: rows.compactMap { $0 },
+            footer: footer,
+            summaryOverride: summary
+        )
     }
 
     private func matches(_ spec: SettingRowSpec) -> Bool {
@@ -1198,37 +1524,6 @@ struct SettingsView: View {
             || spec.detail.lowercased().contains(q)
             || spec.id.lowercased().contains(q)
             || (spec.status?.lowercased().contains(q) ?? false)
-    }
-
-    /// Whether the filter matched anything anywhere. Cheap to recompute — these are the same
-    /// specs the groups build, and there are forty of them, not forty thousand.
-    private var anyGroupMatches: Bool {
-        let q = query.lowercased()
-        return Self.searchCorpus(settings: settings).contains { $0.contains(q) }
-    }
-
-    /// Every row's searchable text, without its control. Kept apart from the groups so
-    /// "nothing matched" can be answered without building forty AnyViews to find out.
-    private static func searchCorpus(settings: SettingsInfo?) -> [String] {
-        var corpus: [String] = [
-            "server address name master password sign out",
-            "monitoring live page refresh speed geo lookups auth-log closed-port scan kernel flow events traffic metering critical threat alerts",
-            "intrusion detection threat-intel blocklists new-listener process reputation arp gateway startup-item exfiltration honeypot decoy port list",
-            "dns hygiene approved resolvers",
-            "vpn wireguard peer monitoring per-peer transfer peers",
-            "signatures suricata eve json path maximum severity muted signature ids",
-            "alerting webhook url critical alerts on this device notification permission",
-            "remote access https port public hostname console url own domain issue certificate private key redirect duckdns dynamic dns subdomain token",
-            "auto-block threats dry run minimum severity block inbound outbound expiry",
-            "allowlist remote feed refresh now",
-            "danger zone remove all firewall rules",
-            "about help versions"
-        ]
-        if settings?.httpsOnly != nil { corpus.append("https only turn off plain http") }
-        if settings?.dnsFilterEnabled != nil {
-            corpus.append("dns filtering filtering resolver adguard resolver user resolver password blocked sites")
-        }
-        return corpus
     }
 }
 
