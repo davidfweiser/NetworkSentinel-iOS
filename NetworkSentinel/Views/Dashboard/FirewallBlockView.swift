@@ -139,13 +139,13 @@ struct FirewallBlockView: View {
                     ruleChip("PROTECTED", color: NSTheme.warning)
                 }
                 Text(rule.action ?? "Block")
-                    .font(.caption2.weight(.bold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(NSTheme.danger)
             }
 
             if rule.target != rule.displayAddress {
                 Text(rule.target)
-                    .font(.caption2.monospaced())
+                    .font(.caption.monospaced())
                     .foregroundStyle(NSTheme.muted)
                     .lineLimit(1)
             }
@@ -164,32 +164,32 @@ struct FirewallBlockView: View {
                         .filter { !$0.isEmpty && $0 != "Any" }
                         .joined(separator: " · ")
                 )
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(NSTheme.muted)
                 .lineLimit(1)
             }
 
             if let detail = rule.description, !detail.isEmpty {
                 Text(detail)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(NSTheme.muted)
                     .lineLimit(2)
             }
 
             HStack {
                 Text(group.id)
-                    .font(.system(size: 10).monospaced())
+                    .font(.ns(10).monospaced())
                     .foregroundStyle(NSTheme.muted)
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 if group.isProtected {
                     // Removing this one from here would cut the app off from the console.
                     Text("this console")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(NSTheme.muted)
                 } else {
                     Button("Remove") { pendingRuleRemoval = group }
-                        .font(.caption.weight(.bold))
+                        .font(.footnote.weight(.bold))
                         .foregroundStyle(NSTheme.success)
                         .buttonStyle(.borderless)
                 }
@@ -209,7 +209,7 @@ struct FirewallBlockView: View {
 
     private func ruleChip(_ text: String, color: Color) -> some View {
         Text(text)
-            .font(.system(size: 9, weight: .bold))
+            .font(.ns(9, weight: .bold))
             .foregroundStyle(color)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
@@ -237,15 +237,15 @@ struct OpenPortsView: View {
                             let isBlocked = blockedPorts.contains("\(proto)/\(p.port)")
                             HStack {
                                 Text(proto)
-                                    .font(.caption2.weight(.bold))
+                                    .font(.caption.weight(.bold))
                                     .foregroundStyle(NSTheme.accent)
-                                    .frame(width: 36, alignment: .leading)
+                                    .frame(width: 44, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(p.endpoint ?? ":\(p.port)")
                                         .font(.subheadline.monospaced())
                                         .foregroundStyle(NSTheme.text)
                                     Text([p.process, p.hint].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                                        .font(.caption)
+                                        .font(.footnote)
                                         .foregroundStyle(NSTheme.muted)
                                         .lineLimit(1)
                                 }
@@ -254,7 +254,7 @@ struct OpenPortsView: View {
                                 // button: Block there did nothing but re-write the same rule.
                                 if isBlocked {
                                     Text("BLOCKED")
-                                        .font(.system(size: 9, weight: .bold))
+                                        .font(.ns(9, weight: .bold))
                                         .foregroundStyle(NSTheme.danger)
                                         .padding(.horizontal, 6)
                                         .padding(.vertical, 2)
@@ -262,7 +262,7 @@ struct OpenPortsView: View {
                                     Button("Unblock") {
                                         Task { await model.unblockPort(p.port, protocol: proto) }
                                     }
-                                    .font(.caption.weight(.bold))
+                                    .font(.footnote.weight(.bold))
                                     .foregroundStyle(NSTheme.success)
                                 } else {
                                     Button("Block") {
@@ -274,7 +274,7 @@ struct OpenPortsView: View {
                                             )
                                         }
                                     }
-                                    .font(.caption.weight(.bold))
+                                    .font(.footnote.weight(.bold))
                                     .foregroundStyle(NSTheme.danger)
                                 }
                             }
@@ -366,16 +366,16 @@ struct AllowlistView: View {
                             let e = row.value
                             HStack {
                                 Text(e.kind)
-                                    .font(.caption2.weight(.bold))
+                                    .font(.caption.weight(.bold))
                                     .foregroundStyle(NSTheme.success)
-                                    .frame(width: 56, alignment: .leading)
+                                    .frame(width: 66, alignment: .leading)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(e.value)
                                         .font(.subheadline.monospaced())
                                         .foregroundStyle(NSTheme.text)
                                     if let d = e.detail, !d.isEmpty {
                                         Text(d)
-                                            .font(.caption2)
+                                            .font(.caption)
                                             .foregroundStyle(NSTheme.muted)
                                             .lineLimit(1)
                                     }

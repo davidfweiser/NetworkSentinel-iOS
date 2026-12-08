@@ -108,7 +108,7 @@ struct ActivityChart: View {
                     AxisMarks(position: .trailing, values: [0, upperBound]) {
                         AxisGridLine().foregroundStyle(Color.white.opacity(0.08))
                         AxisValueLabel()
-                            .font(.system(size: 9))
+                            .font(.ns(9))
                             .foregroundStyle(NSTheme.muted)
                     }
                 }
@@ -127,7 +127,7 @@ struct ActivityChart: View {
                     Spacer()
                     Text(selected.map { "\($0.connections) conns" } ?? "peak \(upperBound)")
                 }
-                .font(.system(size: 10).monospaced())
+                .font(.ns(10).monospaced())
                 .foregroundStyle(NSTheme.muted)
                 .animation(.snappy(duration: 0.2), value: selectedIndex)
             }
@@ -147,7 +147,7 @@ struct ActivityChart: View {
                         readout("\(selected.threats)", label: "threats", tint: NSTheme.threatMarker)
                     }
                     Text(selected.time)
-                        .font(.system(size: 11).monospaced())
+                        .font(.ns(11).monospaced())
                         .foregroundStyle(NSTheme.muted)
                 }
                 .transition(.opacity)
@@ -167,7 +167,7 @@ struct ActivityChart: View {
                 .font(.readout(15, weight: .bold))
                 .foregroundStyle(tint)
             Text(label)
-                .font(.system(size: 10))
+                .font(.ns(10))
                 .foregroundStyle(NSTheme.muted)
         }
     }
@@ -180,18 +180,18 @@ struct ActivityChart: View {
                     .fill(NSTheme.threatMarker.opacity(0.5))
                     .frame(width: 3, height: 10)
                 Text(threatTotal > 0 ? "\(threatTotal) in window" : "none in window")
-                    .font(.system(size: 10))
+                    .font(.ns(10))
                     .foregroundStyle(NSTheme.muted)
             }
             Spacer()
             Text(samples.first?.time ?? "")
-                .font(.system(size: 10).monospaced())
+                .font(.ns(10).monospaced())
                 .foregroundStyle(NSTheme.muted)
             Text("→")
-                .font(.system(size: 10))
+                .font(.ns(10))
                 .foregroundStyle(NSTheme.muted.opacity(0.6))
             Text(samples.last?.time ?? "")
-                .font(.system(size: 10).monospaced())
+                .font(.ns(10).monospaced())
                 .foregroundStyle(NSTheme.muted)
         }
     }

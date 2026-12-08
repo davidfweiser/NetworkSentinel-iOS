@@ -28,7 +28,7 @@ struct ChangePasswordView: View {
 
                         if let error {
                             Text(error)
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(NSTheme.danger)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -52,7 +52,7 @@ struct ChangePasswordView: View {
                     .padding(.horizontal)
 
                     Text("Other signed-in browsers and devices are signed out. This device stays signed in, and a remembered password is updated in the Keychain.")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(NSTheme.muted)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 28)
@@ -74,7 +74,7 @@ struct ChangePasswordView: View {
     private var header: some View {
         VStack(spacing: 8) {
             Image(systemName: "key.horizontal.fill")
-                .font(.system(size: 40))
+                .font(.ns(40))
                 .foregroundStyle(NSTheme.accent)
                 .symbolRenderingMode(.hierarchical)
             if let s = model.server {
@@ -82,7 +82,7 @@ struct ChangePasswordView: View {
                     .font(.headline)
                     .foregroundStyle(NSTheme.text)
                 Text(s.displayHost)
-                    .font(.caption.monospaced())
+                    .font(.footnote.monospaced())
                     .foregroundStyle(NSTheme.muted)
             }
         }

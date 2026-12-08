@@ -9,11 +9,13 @@ enum NSTheme {
     /// Deep slate rather than navy — keeps the glass panels from turning blue.
     static let ink = Color(red: 0.039, green: 0.055, blue: 0.078)
     static let text = Color(red: 0.929, green: 0.945, blue: 0.969)
-    static let muted = Color(red: 0.541, green: 0.580, blue: 0.651)
+    /// Secondary text. Light enough to hold better than 7:1 against a card: this colour
+    /// carries timestamps, addresses' labels and status lines, which are read, not skimmed.
+    static let muted = Color(red: 0.690, green: 0.722, blue: 0.780)
     /// Secondary text that sits on a tinted glass panel. Plain `muted` loses too much
     /// contrast once the surface behind it is carrying a severity colour.
-    static let mutedOnTint = Color(red: 0.780, green: 0.800, blue: 0.835)
-    static let border = Color.white.opacity(0.10)
+    static let mutedOnTint = Color(red: 0.860, green: 0.875, blue: 0.900)
+    static let border = Color.white.opacity(0.14)
 
     /// Interactive blue — controls, links, anything you can press.
     static let accent = Color(red: 0.290, green: 0.620, blue: 1.0)
@@ -30,7 +32,7 @@ enum NSTheme {
     static let bg = ink
     /// List rows stay translucent rather than glass — glass belongs to floating chrome, and
     /// a hundred glass rows in a scroll view is both wrong and slow.
-    static let row = Color.white.opacity(0.05)
+    static let row = Color.white.opacity(0.06)
     static let card = Color(red: 0.086, green: 0.106, blue: 0.149)
     static let cardElevated = Color(red: 0.118, green: 0.145, blue: 0.204)
     static let accentSoft = accent.opacity(0.15)
@@ -40,11 +42,89 @@ extension Font {
     /// Instrument readout. Compressed width so a five-digit connection count still fits a
     /// tile without shrinking, and so the numerals read as measurements rather than prose.
     static func readout(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight).width(.compressed)
+        .system(size: NSType.size(size), weight: weight).width(.compressed)
     }
 
     /// Small tracked label above a value or section.
-    static var eyebrow: Font { .system(size: 11, weight: .semibold) }
+    static var eyebrow: Font { .ns(12, weight: .semibold) }
+
+    /// The app's text ramp. Every hand-sized piece of text goes through here rather than
+    /// `.system(size:)`, so the legibility floor and the Dynamic Type scaling in `NSType`
+    /// apply to all of it at once. The size passed in is the design size; what is drawn is
+    /// never smaller than that.
+    static func ns(
+        _ size: CGFloat,
+        weight: Font.Weight? = nil,
+        design: Font.Design? = nil
+    ) -> Font {
+        .system(size: NSType.size(size), weight: weight, design: design)
+    }
+}
+
+/// Turns a design size into the size actually drawn.
+///
+/// Two things happen. Small text is lifted: the console's 9–11pt labels are legible on a
+/// desktop monitor and are not on a phone at arm's length, so nothing is drawn under 12pt
+/// and everything under 16pt gains a point. Then the result follows the Text Size the user
+/// chose in iOS Settings — fixed `.system(size:)` fonts ignore that setting entirely, which
+/// left most of this app the one place on the phone where larger text did nothing.
+///
+/// Growth is capped, because these sizes sit in instrument tiles and table columns that
+/// cannot reflow the way a paragraph does; and it never shrinks below the design size.
+enum NSType {
+    static func size(_ design: CGFloat) -> CGFloat {
+        let legible = design >= 16 ? design : max(12, design + 1)
+        let scaled = UIFontMetrics.default.scaledValue(for: legible)
+        // Display numerals are already large; letting them grow by a third would only
+        // trip their `minimumScaleFactor` and shrink them back.
+        let ceiling = legible * (legible >= 20 ? 1.15 : 1.35)
+        return min(max(scaled, legible), ceiling)
+    }
+}
+
+// MARK: - Touch
+
+/// The smallest area a finger reliably hits. Apple's guideline, and the reason a 10pt
+/// glyph may be drawn at 10pt but must never be *pressed* at 10pt.
+let nsMinTapTarget: CGFloat = 44
+
+extension View {
+    /// Grows the tappable area of a small control to the minimum target without changing
+    /// how it is drawn. Goes on a button's label, so the padding it adds is part of the
+    /// button.
+    func nsTapTarget() -> some View {
+        self
+            .frame(minWidth: nsMinTapTarget, minHeight: nsMinTapTarget)
+            .contentShape(.rect)
+    }
+}
+
+/// The action at the end of a list row — Block, Unblock. It used to be a bare word in
+/// 12pt type: a target a few points tall, sitting in a row that scrolls. This is the same
+/// word as a tinted capsule with a full-height touch area, and because it is a custom
+/// style a tap elsewhere on the row no longer triggers it.
+struct RowActionButtonStyle: ButtonStyle {
+    var tint: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.ns(14, weight: .bold))
+            .foregroundStyle(tint)
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 34)
+            .background(tint.opacity(configuration.isPressed ? 0.32 : 0.16), in: .capsule)
+            .overlay(Capsule().stroke(tint.opacity(0.45), lineWidth: 1))
+            .frame(minHeight: nsMinTapTarget)
+            .contentShape(.rect)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+extension ButtonStyle where Self == RowActionButtonStyle {
+    static func rowAction(_ tint: Color) -> RowActionButtonStyle {
+        RowActionButtonStyle(tint: tint)
+    }
 }
 
 // MARK: - Ambient field
@@ -156,7 +236,7 @@ struct StatTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.ns(13, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 26, height: 26)
                 .background(tint.opacity(0.16), in: .rect(cornerRadius: 8))
@@ -174,7 +254,7 @@ struct StatTile: View {
 
             if let subtitle {
                 Text(subtitle)
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(tint.opacity(0.9))
                     .lineLimit(1)
             }
@@ -194,11 +274,11 @@ struct SeverityBadge: View {
 
     var body: some View {
         Text(level.uppercased())
-            .font(.system(size: 10, weight: .bold))
+            .font(.ns(11, weight: .bold))
             .tracking(0.6)
             .foregroundStyle(severity.color)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
             .background(severity.color.opacity(0.16), in: .capsule)
             .overlay(
                 Capsule().stroke(severity.color.opacity(0.35), lineWidth: 0.5)
@@ -214,13 +294,13 @@ struct BlockBadge: View {
 
     var body: some View {
         Label(verdict.label.uppercased(), systemImage: verdict.icon)
-            .font(.system(size: 10, weight: .bold))
+            .font(.ns(10, weight: .bold))
             .tracking(0.6)
             .foregroundStyle(verdict.tint)
             .labelStyle(.titleAndIcon)
             .lineLimit(1)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
             .background(verdict.tint.opacity(0.16), in: .capsule)
             .overlay(
                 Capsule().stroke(verdict.tint.opacity(0.35), lineWidth: 0.5)
@@ -240,7 +320,7 @@ struct SleepBanner: View {
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "moon.zzz.fill")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.ns(15, weight: .semibold))
                 .foregroundStyle(NSTheme.warning)
                 .padding(.top, 1)
 
@@ -251,7 +331,7 @@ struct SleepBanner: View {
                     .tracking(0.8)
                     .foregroundStyle(NSTheme.warning)
                 Text("Monitoring is stopped — no connections, ports, or threats are being watched. Firewall blocks stay in force.")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(NSTheme.mutedOnTint)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -259,7 +339,7 @@ struct SleepBanner: View {
             Spacer(minLength: 4)
 
             Button("Wake", action: onWake)
-                .font(.caption.weight(.bold))
+                .font(.footnote.weight(.bold))
                 .buttonStyle(.glassProminent)
                 .tint(NSTheme.warning)
         }
@@ -304,7 +384,7 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 14) {
             Image(systemName: icon)
-                .font(.system(size: 38, weight: .light))
+                .font(.ns(38, weight: .light))
                 .foregroundStyle(NSTheme.muted)
             Text(title)
                 .font(.headline)

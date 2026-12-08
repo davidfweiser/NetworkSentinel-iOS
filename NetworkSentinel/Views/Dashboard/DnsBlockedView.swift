@@ -86,8 +86,8 @@ struct DnsBlockedView: View {
                         Text("No Blocked Sites on this server")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(NSTheme.text)
-                        Text("It has no \(Text("/api/dns-blocked").font(.caption.monospaced())) route, so it predates DNS filtering. The page comes from web 0.7.15 or newer, with a filtering resolver set up on that node.")
-                            .font(.caption)
+                        Text("It has no \(Text("/api/dns-blocked").font(.footnote.monospaced())) route, so it predates DNS filtering. The page comes from web 0.7.15 or newer, with a filtering resolver set up on that node.")
+                            .font(.footnote)
                             .foregroundStyle(NSTheme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -112,7 +112,7 @@ struct DnsBlockedView: View {
                 // credentials and a query log switched off in AdGuard are three different
                 // problems with three different fixes, and only this sentence tells them apart.
                 Label(message, systemImage: model.dnsBlockedOk ? "info.circle" : "exclamationmark.triangle.fill")
-                    .font(.system(size: 12))
+                    .font(.ns(12))
                     .foregroundStyle(model.dnsBlockedOk ? NSTheme.muted : NSTheme.warning)
                     .listRowBackground(NSTheme.row)
 
@@ -158,14 +158,14 @@ struct DnsBlockedView: View {
                     .truncationMode(.middle)
                 Spacer(minLength: 8)
                 Text(entry.time ?? "")
-                    .font(.caption2.monospacedDigit())
+                    .font(.caption.monospacedDigit())
                     .foregroundStyle(NSTheme.dim)
             }
 
             HStack(spacing: 8) {
                 if let reason = entry.reason, !reason.isEmpty {
                     Text(reason)
-                        .font(.caption2.weight(.bold))
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(NSTheme.warning)
                 }
                 // Which client asked. On a VPN gateway this is the only thing that says
@@ -173,7 +173,7 @@ struct DnsBlockedView: View {
                 // and never appears anywhere else in this app.
                 if let client = entry.client, !client.isEmpty {
                     Text(client)
-                        .font(.caption2.monospaced())
+                        .font(.caption.monospaced())
                         .foregroundStyle(NSTheme.cyan)
                         .lineLimit(1)
                 }
@@ -181,7 +181,7 @@ struct DnsBlockedView: View {
 
             if let rule = entry.rule, !rule.isEmpty {
                 Text(rule)
-                    .font(.caption2.monospaced())
+                    .font(.caption.monospaced())
                     .foregroundStyle(NSTheme.muted)
                     .lineLimit(1)
                     .truncationMode(.middle)

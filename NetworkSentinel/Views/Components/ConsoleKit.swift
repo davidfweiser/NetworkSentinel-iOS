@@ -21,7 +21,11 @@ extension NSTheme {
     /// `--muted` — quieter still: a setting's description, a group caption, a placeholder.
     /// The console draws these two at genuinely different weights and collapsing them into
     /// one flattens every screen that has both.
-    static let dim = Color(red: 0.388, green: 0.420, blue: 0.471)
+    ///
+    /// Quieter, but still text: the console's own value is 3.3:1 against a card, which is
+    /// under the 4.5:1 a sentence needs, and every setting's explanation is drawn in it.
+    /// This is the same hue lifted to about 6:1.
+    static let dim = Color(red: 0.580, green: 0.612, blue: 0.670)
     /// `--stroke-strong` — the border of something raised over the page.
     static let strokeStrong = Color(red: 0.290, green: 0.620, blue: 1.0).opacity(0.40)
     /// `--bg-hover`, and the fill of an unchecked switch.
@@ -88,12 +92,12 @@ struct ConsolePanel<Content: View>: View {
                     VStack(alignment: .leading, spacing: 3) {
                         if let title {
                             Text(title)
-                                .font(.system(size: 15, weight: .bold))
+                                .font(.ns(15, weight: .bold))
                                 .foregroundStyle(NSTheme.text)
                         }
                         if let subtitle, !subtitle.isEmpty {
                             Text(subtitle)
-                                .font(.system(size: 13))
+                                .font(.ns(13))
                                 .foregroundStyle(NSTheme.text2)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -132,13 +136,14 @@ struct ConsoleButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: compact ? 12.5 : 13, weight: weight))
+            .font(.ns(compact ? 13 : 14, weight: weight))
             .foregroundStyle(foreground)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, compact ? 10 : 12)
-            .padding(.vertical, compact ? 6 : 8)
-            .frame(minWidth: compact ? 72 : nil)
+            .padding(.horizontal, compact ? 12 : 16)
+            // Tall enough to press: the desktop's 27pt mini-ghost is a mouse target, and
+            // these are the buttons that write firewall rules.
+            .frame(minWidth: compact ? 76 : nil, minHeight: compact ? 38 : nsMinTapTarget)
             .background(background)
             .clipShape(.rect(cornerRadius: compact ? 10 : 12))
             .overlay(
@@ -197,7 +202,9 @@ extension ButtonStyle where Self == ConsoleButtonStyle {
 
 // MARK: - Switch
 
-/// `.switch` — 44×24, the accent gradient when on, and a knob that slides rather than snaps.
+/// `.switch` — the console's 44×24 switch at the size iOS draws its own (52×30), with the
+/// accent gradient when on and a knob that slides rather than snaps. The touch area is the
+/// full 44pt row height, not the 24pt track the console can afford under a mouse pointer.
 /// SwiftUI's own `Toggle` tint is a flat fill, and the console's is a gradient; on a screen
 /// that is mostly switches the difference is the screen.
 struct ConsoleSwitch: View {
@@ -209,15 +216,15 @@ struct ConsoleSwitch: View {
             Capsule()
                 .fill(isOn ? AnyShapeStyle(NSTheme.accentGradient) : AnyShapeStyle(NSTheme.hover))
                 .overlay(Capsule().stroke(isOn ? .clear : NSTheme.border, lineWidth: 1))
-                .frame(width: 44, height: 24)
+                .frame(width: 52, height: 30)
 
             Circle()
-                .fill(isOn ? Color.white : NSTheme.dim)
-                .frame(width: 18, height: 18)
+                .fill(isOn ? Color.white : NSTheme.muted)
+                .frame(width: 24, height: 24)
                 .padding(.horizontal, 3)
         }
-        .frame(width: 44, height: 24)
-        .contentShape(.capsule)
+        .frame(width: 52, height: nsMinTapTarget)
+        .contentShape(.rect)
         .opacity(enabled ? 1 : 0.5)
         .animation(.spring(response: 0.28, dampingFraction: 0.8), value: isOn)
         .onTapGesture {
@@ -240,7 +247,7 @@ struct ConsoleSettingsGroup<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.ns(13, weight: .semibold))
                 .textCase(.uppercase)
                 .tracking(1.1)
                 .foregroundStyle(NSTheme.dim)
@@ -268,16 +275,16 @@ struct ConsoleSettingRow<Control: View>: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.ns(15, weight: .semibold))
                     .foregroundStyle(NSTheme.text)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(detail)
-                    .font(.system(size: 13))
+                    .font(.ns(13))
                     .foregroundStyle(NSTheme.dim)
                     .fixedSize(horizontal: false, vertical: true)
                 if let status, !status.isEmpty {
                     Text(status)
-                        .font(.system(size: 13))
+                        .font(.ns(13))
                         .foregroundStyle(statusIsWarning ? NSTheme.warning : NSTheme.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -310,18 +317,19 @@ struct ConsoleValueControl: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Text(value.isEmpty ? placeholder : value)
-                    .font(.system(size: 13).monospaced())
+                    .font(.ns(13).monospaced())
                     .foregroundStyle(value.isEmpty ? NSTheme.dim : NSTheme.signal)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Image(systemName: "square.and.pencil")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.ns(11, weight: .semibold))
                     .foregroundStyle(NSTheme.dim)
             }
             // A floor as well as a ceiling: the sentence beside it has layout priority, and
             // without a minimum the value was squeezed to nothing and the row showed a
             // chevron pointing at empty space.
-            .frame(minWidth: 96, maxWidth: 130, alignment: .trailing)
+            .frame(minWidth: 96, maxWidth: 130, minHeight: nsMinTapTarget, alignment: .trailing)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -335,7 +343,7 @@ struct ConsoleNote: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 13))
+            .font(.ns(13))
             .foregroundStyle(NSTheme.dim)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -358,14 +366,14 @@ struct ConsoleStatCard: View {
     var body: some View {
         let card = VStack(alignment: .leading, spacing: 4) {
             Text(label)
-                .font(.system(size: 12, weight: .regular))
+                .font(.ns(12, weight: .regular))
                 .textCase(.uppercase)
                 .tracking(0.9)
                 .foregroundStyle(NSTheme.dim)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(value)
-                .font(.system(size: 25, weight: .semibold))
+                .font(.ns(25, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(tint)
                 .lineLimit(1)
@@ -396,7 +404,7 @@ struct ConsoleIntensityPanel: View {
     var body: some View {
         VStack(spacing: 6) {
             Text(live ? "LIVE" : "IDLE")
-                .font(.system(size: 15, weight: .bold))
+                .font(.ns(15, weight: .bold))
                 .tracking(0.6)
                 .foregroundStyle(live ? NSTheme.signal : NSTheme.dim)
                 .frame(width: 72, height: 72)
@@ -409,15 +417,15 @@ struct ConsoleIntensityPanel: View {
                 .padding(.bottom, 6)
 
             Text("Threat intensity")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.ns(15, weight: .semibold))
                 .foregroundStyle(NSTheme.text)
             Text("\(count)")
-                .font(.system(size: 28, weight: .bold))
+                .font(.ns(28, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(NSTheme.danger)
                 .contentTransition(.numericText())
             Text("high-severity signals")
-                .font(.system(size: 12.5))
+                .font(.ns(12.5))
                 .foregroundStyle(NSTheme.text2)
         }
         .frame(maxWidth: .infinity)
@@ -452,41 +460,41 @@ struct ConsoleMonthPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("This month")
-                .font(.system(size: 11, weight: .bold))
+                .font(.ns(11, weight: .bold))
                 .textCase(.uppercase)
                 .tracking(1.0)
                 .foregroundStyle(NSTheme.dim)
             Text(month)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.ns(15, weight: .semibold))
                 .foregroundStyle(NSTheme.text)
                 .padding(.bottom, 4)
 
             Text("Data in")
-                .font(.system(size: 12.5))
+                .font(.ns(12.5))
                 .foregroundStyle(NSTheme.text2)
             Text(dataIn)
-                .font(.system(size: 28, weight: .bold))
+                .font(.ns(28, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(NSTheme.accent)
 
             Text("Data out")
-                .font(.system(size: 12.5))
+                .font(.ns(12.5))
                 .foregroundStyle(NSTheme.text2)
                 .padding(.top, 6)
             Text(dataOut)
-                .font(.system(size: 28, weight: .bold))
+                .font(.ns(28, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(NSTheme.signal)
 
             if let total {
                 Text(total)
-                    .font(.system(size: 12))
+                    .font(.ns(12))
                     .foregroundStyle(NSTheme.text2)
                     .padding(.top, 10)
             }
             if let average {
                 Text(average)
-                    .font(.system(size: 12))
+                    .font(.ns(12))
                     .foregroundStyle(NSTheme.dim)
             }
         }
@@ -516,7 +524,7 @@ struct ConsoleElevationBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 12, weight: .bold))
+                .font(.ns(12, weight: .bold))
                 .textCase(.uppercase)
                 .tracking(0.6)
                 .foregroundStyle(NSTheme.warning)
@@ -540,7 +548,7 @@ struct ConsoleElevationBanner: View {
 
     private func paragraph(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 13.5))
+            .font(.ns(13.5))
             .foregroundStyle(Color(red: 0.965, green: 0.816, blue: 0.537))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -550,7 +558,7 @@ struct ConsoleElevationBanner: View {
         HStack(alignment: .top, spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(text)
-                    .font(.system(size: 12).monospaced())
+                    .font(.ns(12).monospaced())
                     .foregroundStyle(NSTheme.text2)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: true, vertical: true)
@@ -559,8 +567,9 @@ struct ConsoleElevationBanner: View {
                 UIPasteboard.general.string = text
             } label: {
                 Image(systemName: "doc.on.doc")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.ns(14, weight: .semibold))
                     .foregroundStyle(NSTheme.text2)
+                    .nsTapTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Copy commands")
@@ -581,10 +590,10 @@ struct ConsoleChip: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 11.5, weight: .semibold))
+            .font(.ns(11.5, weight: .semibold))
             .foregroundStyle(tint)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 3)
             .background(tint.opacity(0.16), in: .capsule)
             .overlay(Capsule().stroke(tint.opacity(0.25), lineWidth: 1))
     }
@@ -618,7 +627,7 @@ struct ConsoleTable<Row: Identifiable, Cells: View>: View {
                 HStack(spacing: 0) {
                     ForEach(Array(headers.enumerated()), id: \.offset) { index, header in
                         Text(header)
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(.ns(12.5, weight: .semibold))
                             .foregroundStyle(NSTheme.text2)
                             .frame(width: columnWidth(index), alignment: .leading)
                             .padding(.horizontal, 10)
@@ -631,7 +640,7 @@ struct ConsoleTable<Row: Identifiable, Cells: View>: View {
                     HStack(spacing: 0) {
                         cells(row)
                     }
-                    .font(.system(size: 13))
+                    .font(.ns(13))
                     .foregroundStyle(NSTheme.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 8)
@@ -696,16 +705,16 @@ struct ConsoleSelect<Value: Hashable>: View {
         } label: {
             HStack(spacing: 6) {
                 Text(label(selection))
-                    .font(.system(size: 13.5))
+                    .font(.ns(13.5))
                     .foregroundStyle(NSTheme.text)
                     .lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.ns(10, weight: .semibold))
                     .foregroundStyle(NSTheme.dim)
             }
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 38)
             .background(NSTheme.ink, in: .rect(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(NSTheme.border, lineWidth: 1))
         }
@@ -722,10 +731,10 @@ struct ConsoleSearchField: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.ns(13, weight: .semibold))
                 .foregroundStyle(NSTheme.dim)
             TextField(placeholder, text: $text)
-                .font(.system(size: 14))
+                .font(.ns(15))
                 .foregroundStyle(NSTheme.text)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -735,14 +744,18 @@ struct ConsoleSearchField: View {
                     text = ""
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(NSTheme.dim)
+                        .font(.ns(17))
+                        .foregroundStyle(NSTheme.muted)
+                        .frame(minWidth: nsMinTapTarget, minHeight: nsMinTapTarget)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.leading, 12)
+        .padding(.trailing, text.isEmpty ? 12 : 0)
+        .frame(minHeight: nsMinTapTarget)
         .background(Color.white.opacity(0.05), in: .rect(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(NSTheme.border, lineWidth: 1))
     }

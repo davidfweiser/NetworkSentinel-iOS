@@ -16,14 +16,14 @@ struct OnboardingView: View {
                                 .fill(NSTheme.accentSoft)
                                 .frame(width: 88, height: 88)
                             Image(systemName: "shield.lefthalf.filled")
-                                .font(.system(size: 40, weight: .semibold))
+                                .font(.ns(40, weight: .semibold))
                                 .foregroundStyle(NSTheme.accent)
                                 .symbolRenderingMode(.hierarchical)
                         }
                         .padding(.top, 32)
 
                         Text("Network Sentinel")
-                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .font(.ns(28, weight: .bold, design: .rounded))
                             .foregroundStyle(NSTheme.text)
 
                         Text("Monitor Linux & Windows Network Sentinel web servers from your iPhone. Add a server URL to get started.")
@@ -59,7 +59,7 @@ struct OnboardingView: View {
                         .disabled(url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
 
                         Text("Run Network Sentinel with `-w` or `--web` on the host, then enter the URL shown in the console (e.g. http://192.168.1.10:18765).")
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(NSTheme.muted)
                     }
                     .nsCard()
@@ -90,7 +90,7 @@ struct OnboardingView: View {
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(NSTheme.text)
-                Text(text).font(.caption).foregroundStyle(NSTheme.muted)
+                Text(text).font(.footnote).foregroundStyle(NSTheme.muted)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -100,7 +100,7 @@ struct OnboardingView: View {
     private func field(title: String, placeholder: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.caption.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(NSTheme.muted)
             TextField(placeholder, text: text)
                 .padding(12)

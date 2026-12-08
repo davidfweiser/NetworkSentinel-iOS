@@ -71,7 +71,7 @@ struct HelpView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(NSTheme.text)
             Text(detail)
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(NSTheme.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }

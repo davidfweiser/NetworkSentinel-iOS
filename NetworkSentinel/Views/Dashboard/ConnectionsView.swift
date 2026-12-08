@@ -62,7 +62,7 @@ struct ConnectionsView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Text("\(connections.count)")
-                        .font(.caption.weight(.bold))
+                        .font(.footnote.weight(.bold))
                         .foregroundStyle(NSTheme.muted)
                 }
             }
@@ -79,20 +79,20 @@ struct ConnectionRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(connection.protocolName.uppercased())
-                    .font(.caption2.weight(.bold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(NSTheme.accent)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(NSTheme.accentSoft, in: RoundedRectangle(cornerRadius: 4))
 
                 Text(connection.process ?? "unknown")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(NSTheme.text)
                     .lineLimit(1)
 
                 if let pid = connection.pid {
                     Text("pid \(pid)")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(NSTheme.muted)
                 }
 
@@ -100,7 +100,7 @@ struct ConnectionRow: View {
 
                 if let state = connection.state {
                     Text(state)
-                        .font(.caption2.weight(.medium))
+                        .font(.caption.weight(.medium))
                         .foregroundStyle(stateColor(state))
                 }
             }
@@ -108,26 +108,26 @@ struct ConnectionRow: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Local")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(NSTheme.muted)
                     Text(connection.local)
-                        .font(.caption.monospaced())
+                        .font(.subheadline.monospaced())
                         .foregroundStyle(NSTheme.text)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "arrow.right")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(NSTheme.muted)
                     .padding(.top, 14)
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("Remote")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(NSTheme.muted)
                     Text(connection.remote)
-                        .font(.caption.monospaced())
+                        .font(.subheadline.monospaced())
                         .foregroundStyle(NSTheme.cyan)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -137,20 +137,20 @@ struct ConnectionRow: View {
             HStack {
                 if let geo = connection.geo, !geo.isEmpty {
                     Text(geo)
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(NSTheme.muted)
                         .lineLimit(1)
                 }
                 Spacer()
                 if let last = connection.lastSeen {
                     Text(last)
-                        .font(.caption2.monospaced())
+                        .font(.caption.monospaced())
                         .foregroundStyle(NSTheme.muted)
                 }
                 if let ip = connection.remoteAddress, IPScope.of(ip).isBlockable {
                     Button("Block", action: onBlock)
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(NSTheme.danger)
+                        .buttonStyle(.rowAction(NSTheme.danger))
+                        .accessibilityLabel("Block \(ip)")
                 }
             }
         }

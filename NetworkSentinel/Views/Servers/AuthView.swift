@@ -67,7 +67,7 @@ struct AuthView: View {
                                 Text("Remember on this device")
                                     .font(.subheadline)
                                 Text("Stored in Keychain. You can sign out anytime.")
-                                    .font(.caption2)
+                                    .font(.caption)
                                     .foregroundStyle(NSTheme.muted)
                             }
                         }
@@ -120,7 +120,7 @@ struct AuthView: View {
 
                     if let err = model.lastError, !isSetup, error == nil {
                         Text(err)
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(NSTheme.muted)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal)
@@ -163,7 +163,7 @@ struct AuthView: View {
     private var serverHeader: some View {
         VStack(spacing: 8) {
             Image(systemName: "lock.shield.fill")
-                .font(.system(size: 44))
+                .font(.ns(44))
                 .foregroundStyle(NSTheme.accent)
                 .symbolRenderingMode(.hierarchical)
             if let s = model.server {
@@ -171,11 +171,11 @@ struct AuthView: View {
                     .font(.headline)
                     .foregroundStyle(NSTheme.text)
                 Text(s.displayHost)
-                    .font(.caption.monospaced())
+                    .font(.footnote.monospaced())
                     .foregroundStyle(NSTheme.muted)
             }
             Text("Protected server")
-                .font(.caption.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(NSTheme.warning)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)

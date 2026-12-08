@@ -57,7 +57,7 @@ struct SettingsView: View {
 
                 if !query.isEmpty && !anyGroupMatches {
                     Text("No setting matches “\(query)”.")
-                        .font(.system(size: 13))
+                        .font(.ns(13))
                         .foregroundStyle(NSTheme.dim)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .padding(.vertical, 28)
@@ -70,7 +70,7 @@ struct SettingsView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     if let version = model.state?.version {
                         Text("v\(version)")
-                            .font(.system(size: 12).monospaced())
+                            .font(.ns(12).monospaced())
                             .foregroundStyle(NSTheme.dim)
                     }
                 }
@@ -138,12 +138,12 @@ struct SettingsView: View {
                     } label: {
                         HStack(spacing: 6) {
                             Text(model.server?.displayHost ?? "None")
-                                .font(.system(size: 13).monospaced())
+                                .font(.ns(13).monospaced())
                                 .foregroundStyle(NSTheme.signal)
                                 .lineLimit(1)
                                 .truncationMode(.head)
                             Image(systemName: "chevron.up.chevron.down")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(.ns(10, weight: .semibold))
                                 .foregroundStyle(NSTheme.dim)
                         }
                         .frame(minWidth: 96, maxWidth: 130, alignment: .trailing)
@@ -193,15 +193,15 @@ struct SettingsView: View {
         if query.isEmpty, let stalled = Detector.all(settings: settings, model: model).first(where: \.isStalled) {
             HStack(alignment: .top, spacing: 11) {
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.ns(14, weight: .semibold))
                     .foregroundStyle(NSTheme.warning)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(stalled.title) is on, but not running")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.ns(14, weight: .semibold))
                         .foregroundStyle(NSTheme.text)
                     if let status = stalled.status, !status.isEmpty {
                         Text(status)
-                            .font(.system(size: 12))
+                            .font(.ns(12))
                             .foregroundStyle(NSTheme.mutedOnTint)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -683,7 +683,7 @@ struct SettingsView: View {
                 "What this app is talking to the console over right now, as opposed to what is configured below.",
                 control: AnyView(
                     Text((s?.httpsActive ?? false) ? "HTTPS" : "Plain HTTP")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.ns(13, weight: .semibold))
                         .foregroundStyle((s?.httpsActive ?? false) ? NSTheme.success : NSTheme.warning)
                 )
             ) : nil,
@@ -990,13 +990,12 @@ struct SettingsView: View {
                         HelpView()
                     } label: {
                         Text("Open")
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(.ns(12.5, weight: .semibold))
                             .foregroundStyle(NSTheme.text)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .frame(minWidth: 72)
+                            .padding(.horizontal, 12)
+                            .frame(minWidth: 76, minHeight: 38)
                             .background(Color.white.opacity(0.10), in: .rect(cornerRadius: 10))
                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(NSTheme.border, lineWidth: 1))
                     }
@@ -1009,10 +1008,10 @@ struct SettingsView: View {
                 control: AnyView(
                     VStack(alignment: .trailing, spacing: 2) {
                         Text("app \(Self.appVersion)")
-                            .font(.system(size: 12).monospaced())
+                            .font(.ns(12).monospaced())
                             .foregroundStyle(NSTheme.text2)
                         Text("web \(model.state?.version ?? "—")")
-                            .font(.system(size: 12).monospaced())
+                            .font(.ns(12).monospaced())
                             .foregroundStyle(NSTheme.signal)
                     }
                     .lineLimit(1)

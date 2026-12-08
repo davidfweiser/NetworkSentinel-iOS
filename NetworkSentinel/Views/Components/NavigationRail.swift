@@ -101,7 +101,7 @@ struct NavigationRailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Navigation")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(.ns(10.5, weight: .bold))
                         .textCase(.uppercase)
                         .tracking(1.4)
                         .foregroundStyle(NSTheme.dim)
@@ -126,17 +126,17 @@ struct NavigationRailView: View {
     private var brand: some View {
         HStack(spacing: 12) {
             Image(systemName: "shield.lefthalf.filled")
-                .font(.system(size: 20, weight: .semibold))
+                .font(.ns(20, weight: .semibold))
                 .foregroundStyle(NSTheme.ink)
                 .frame(width: 42, height: 42)
                 .background(NSTheme.accentGradient, in: .rect(cornerRadius: 10))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text("Network Sentinel")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.ns(16, weight: .bold))
                     .foregroundStyle(NSTheme.text)
                 Text(model.server?.name ?? "No server")
-                    .font(.system(size: 11))
+                    .font(.ns(11))
                     .foregroundStyle(NSTheme.signal)
                     .lineLimit(1)
             }
@@ -145,10 +145,12 @@ struct NavigationRailView: View {
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(NSTheme.dim)
+                    .font(.ns(15, weight: .bold))
+                    .foregroundStyle(NSTheme.text2)
+                    .nsTapTarget()
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Close menu")
         }
         .padding(.horizontal, 4)
         .padding(.bottom, 18)
@@ -168,20 +170,20 @@ struct NavigationRailView: View {
                 // the unchecked rows still read as a column of choices.
                 Circle()
                     .stroke(active ? NSTheme.signal : NSTheme.dim, lineWidth: 2)
-                    .frame(width: 15, height: 15)
+                    .frame(width: 17, height: 17)
                     .overlay {
                         if active {
-                            Circle().fill(NSTheme.signal).frame(width: 7, height: 7)
+                            Circle().fill(NSTheme.signal).frame(width: 8, height: 8)
                         }
                     }
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(entry.title)
-                        .font(.system(size: entry.isSub ? 14 : 15, weight: entry.isSub ? .regular : .semibold))
+                        .font(.ns(entry.isSub ? 15 : 17, weight: entry.isSub ? .regular : .semibold))
                         .foregroundStyle(active ? NSTheme.text : NSTheme.text2)
                     if let hint = entry.hint {
                         Text(hint)
-                            .font(.system(size: 11))
+                            .font(.ns(11))
                             .foregroundStyle(NSTheme.dim)
                             .lineLimit(1)
                     }
@@ -189,14 +191,15 @@ struct NavigationRailView: View {
                 Spacer(minLength: 0)
                 if let badge = badge(for: entry) {
                     Text(badge)
-                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                        .font(.ns(11, weight: .semibold).monospacedDigit())
                         .foregroundStyle(NSTheme.dim)
                 }
             }
             .padding(.leading, entry.isSub ? 30 : 14)
             .padding(.trailing, 14)
-            .padding(.vertical, entry.isSub ? 8 : 11)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, entry.isSub ? 8 : 10)
+            .frame(maxWidth: .infinity, minHeight: nsMinTapTarget, alignment: .leading)
+            .contentShape(.rect)
             .background(
                 active ? NSTheme.accent.opacity(0.15) : .clear,
                 in: .rect(cornerRadius: 10)
@@ -237,13 +240,13 @@ struct NavigationRailView: View {
     private var statusBox: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Status")
-                .font(.system(size: 10.5, weight: .bold))
+                .font(.ns(10.5, weight: .bold))
                 .textCase(.uppercase)
                 .tracking(1.4)
                 .foregroundStyle(NSTheme.dim)
 
             Text(statusText)
-                .font(.system(size: 12.5))
+                .font(.ns(12.5))
                 .foregroundStyle(NSTheme.text2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
@@ -251,14 +254,14 @@ struct NavigationRailView: View {
             HStack(spacing: 8) {
                 ConsoleDot(on: monitoring)
                 Text(model.isAsleep ? "Asleep" : (monitoring ? "Monitoring" : "Paused"))
-                    .font(.system(size: 12.5))
+                    .font(.ns(12.5))
                     .foregroundStyle(NSTheme.text2)
             }
             .padding(.top, 10)
 
             if let firewallLine {
                 Text(firewallLine)
-                    .font(.system(size: 12.5))
+                    .font(.ns(12.5))
                     .foregroundStyle(NSTheme.text2)
                     .lineLimit(2)
                     .padding(.top, 8)
@@ -267,7 +270,7 @@ struct NavigationRailView: View {
             if let autoBlock = settings?.autoBlockEnabled {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Auto-block")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(.ns(10.5, weight: .bold))
                         .textCase(.uppercase)
                         .tracking(1.4)
                         .foregroundStyle(NSTheme.dim)
@@ -278,14 +281,14 @@ struct NavigationRailView: View {
                             set: { v in Task { await model.setAutoBlockEnabled(v) } }
                         ))
                         Text("Enable auto-block")
-                            .font(.system(size: 13))
+                            .font(.ns(13))
                             .foregroundStyle(NSTheme.text2)
                     }
 
                     Text(settings?.autoBlockSummary ?? (autoBlock
                         ? "Threats at or above \(settings?.autoBlockMinLevel ?? "High") become firewall rules."
                         : "Manual blocks only — nothing is written automatically."))
-                        .font(.system(size: 11.5))
+                        .font(.ns(11.5))
                         .foregroundStyle(NSTheme.dim)
                         .fixedSize(horizontal: false, vertical: true)
                 }
