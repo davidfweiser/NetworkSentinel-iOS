@@ -28,6 +28,23 @@ struct FirewallConfigView: View {
     /// tap with a sentence rather than an editor full of an unparseable port.
     @State private var prefillRefusal: String?
 
+    // MARK: Reading a long firewall
+    //
+    // Thirty rules and thirty sockets is a long scroll under four paragraphs of explanation.
+    // The explanation is worth having once; the lists are worth folding away when the other
+    // one is what you came for; and "which of these are Allow" is a question a tap on the
+    // summary should answer.
+
+    /// The paragraphs under each section. Off by default — a toolbar menu brings them back.
+    @AppStorage("firewall.notes") private var showNotes = false
+    @AppStorage("firewall.open.inbound") private var inboundOpen = true
+    @AppStorage("firewall.open.outbound") private var outboundOpen = true
+    @AppStorage("firewall.open.listening") private var listeningOpen = true
+    /// "Allow" or "Block" — narrows both rule lists, in evaluation order, never re-sorted.
+    @State private var actionFilter: String?
+    /// A listener coverage word, as the summary groups them.
+    @State private var exposureFilter: String?
+
     /// What the editor sheet was opened for. `rule` is nil when adding.
     struct EditorTarget: Identifiable {
         let rule: ConfigRuleInfo?
@@ -74,6 +91,7 @@ struct FirewallConfigView: View {
             groupSection
             scanStateSection
             elevationSection
+            summarySection
             hostSection
             rulesSection("Inbound", inbound)
             rulesSection("Outbound", outbound)
@@ -102,6 +120,30 @@ struct FirewallConfigView: View {
                 // disables its own for the same reason: an editor whose Save can only fail
                 // is worse than no editor.
                 .disabled(!canWrite)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Toggle("Show Explanations", systemImage: "text.alignleft", isOn: $showNotes)
+                    Divider()
+                    Button("Expand All", systemImage: "rectangle.expand.vertical") { setAllOpen(true) }
+                    Button("Collapse All", systemImage: "rectangle.compress.vertical") { setAllOpen(false) }
+                    if actionFilter != nil || exposureFilter != nil {
+                        Button("Show Everything", systemImage: "xmark.circle") {
+                            actionFilter = nil
+                            exposureFilter = nil
+                        }
+                    }
+                    if host != nil {
+                        Divider()
+                        Button("Rescan Firewall", systemImage: "arrow.clockwise") {
+                            Task { await rescan() }
+                        }
+                        .disabled(rescanning)
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                }
+                .accessibilityLabel("View options")
             }
         }
         .sheet(item: $editing) { target in
@@ -254,8 +296,129 @@ struct FirewallConfigView: View {
             }
             .listRowBackground(NSTheme.row)
         } footer: {
-            Text("Firewall & Block is the blocks this app and the engine minted — the set you act on during an incident — with manual blocking and Remove all. This page is every rule the firewall evaluates, whoever wrote it.")
+            if showNotes {
+                Text("Firewall & Block is the blocks this app and the engine minted — the set you act on during an incident — with manual blocking and Remove all. This page is every rule the firewall evaluates, whoever wrote it.")
+            }
         }
+    }
+
+    // MARK: - What it adds up to
+
+    private func setAllOpen(_ open: Bool) {
+        withAnimation(.snappy(duration: 0.25)) {
+            inboundOpen = open
+            outboundOpen = open
+            listeningOpen = open
+        }
+    }
+
+    /// The listener coverage words, folded to the four a reader acts on differently.
+    private func exposureBucket(_ listener: HostListener) -> String {
+        switch listener.exposure {
+        case .open: return "Open"
+        case .restricted: return "Restricted"
+        case .closed: return "Closed"
+        case .none, .unknown: return "Unchecked"
+        }
+    }
+
+    private func exposureTint(_ bucket: String) -> Color {
+        switch bucket {
+        case "Open": return NSTheme.warning
+        case "Restricted": return NSTheme.success
+        case "Closed": return NSTheme.muted
+        default: return NSTheme.danger
+        }
+    }
+
+    /// Rules by what they do, sockets by whether anyone can reach them — the two counts that
+    /// say what kind of firewall this is before a single row is read. Both narrow the lists
+    /// under them; neither re-orders anything.
+    @ViewBuilder
+    private var summarySection: some View {
+        if !rules.isEmpty || !listeners.isEmpty {
+            Section {
+                VStack(alignment: .leading, spacing: 14) {
+                    if !rules.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            summaryCaption("\(rules.count) rule\(rules.count == 1 ? "" : "s")",
+                                           "\(inbound.count) inbound · \(outbound.count) outbound")
+                            ConsoleShareBar(
+                                items: [
+                                    BreakdownItem(id: "Allow", label: "Allow",
+                                                  count: rules.count(where: \.isAllow), tint: NSTheme.success),
+                                    BreakdownItem(id: "Block", label: "Block",
+                                                  count: rules.count { !$0.isAllow }, tint: NSTheme.danger)
+                                ],
+                                selected: actionFilter,
+                                onSelect: { id in actionFilter = (actionFilter == id) ? nil : id }
+                            )
+                        }
+                    }
+
+                    if !listeners.isEmpty {
+                        if !rules.isEmpty { Divider().overlay(NSTheme.border) }
+                        VStack(alignment: .leading, spacing: 8) {
+                            summaryCaption("\(listeners.count) listening",
+                                           "sockets accepting connections")
+                            ConsoleShareBar(
+                                items: ["Open", "Restricted", "Closed", "Unchecked"].map { bucket in
+                                    BreakdownItem(
+                                        id: bucket,
+                                        label: bucket,
+                                        count: listeners.count { exposureBucket($0) == bucket },
+                                        tint: exposureTint(bucket)
+                                    )
+                                }
+                                // "Unchecked" is the exception — no firewall asked, or the scan
+                                // could not say — so it only takes a quarter of the row when
+                                // there is one.
+                                .filter { $0.id != "Unchecked" || $0.count > 0 },
+                                selected: exposureFilter,
+                                onSelect: { id in exposureFilter = (exposureFilter == id) ? nil : id }
+                            )
+                        }
+                    }
+                }
+                .padding(.vertical, 6)
+                .listRowBackground(NSTheme.row)
+            }
+        }
+    }
+
+    private func summaryCaption(_ title: String, _ detail: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .textCase(.uppercase)
+                .tracking(0.9)
+                .foregroundStyle(NSTheme.muted)
+            Text(detail)
+                .font(.system(size: 12))
+                .foregroundStyle(NSTheme.dim)
+            Spacer(minLength: 0)
+        }
+    }
+
+    /// A section heading that folds its section. The count stays on it either way, so a
+    /// folded list still says how long it is.
+    private func foldingHeader(_ title: String, shown: Int, of total: Int, open: Binding<Bool>) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.25)) { open.wrappedValue.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .bold))
+                    .rotationEffect(.degrees(open.wrappedValue ? 90 : 0))
+                Text(title)
+                Spacer()
+                Text(shown == total ? "\(total)" : "\(shown) of \(total)")
+                    .monospacedDigit()
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title), \(total). \(open.wrappedValue ? "Collapse" : "Expand")")
     }
 
     private func groupRow(_ title: String, _ symbol: String, count: Int?) -> some View {
@@ -340,21 +503,23 @@ struct FirewallConfigView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     // What the scan actually read, in the server's words — the sentence the
                     // payload has always carried and this screen used to drop on the floor.
-                    if let description = host.description, !description.isEmpty {
-                        Text(description)
+                    if showNotes {
+                        if let description = host.description, !description.isEmpty {
+                            Text(description)
+                        }
+                        Text(defaultPolicySentence(host))
+                        // The scan is cached on the server so the 2.5s poll does not shell out
+                        // to ufw and nft four times a second. Pulling to refresh re-reads
+                        // state, not the kernel — Rescan is the one that does.
+                        Text("Pull to refresh re-reads the server's cached scan. Rescan re-reads the kernel.")
                     }
-                    Text(defaultPolicySentence(host))
-                    // The scan is cached on the server so the 2.5s poll does not shell out to
-                    // ufw and nft four times a second. Pulling to refresh re-reads state, not
-                    // the kernel — Rescan is the one that does.
-                    Text("Pull to refresh re-reads the server's cached scan. Rescan re-reads the kernel.")
                     if let note = host.privilegeNote, !note.isEmpty {
                         Text(note).foregroundStyle(NSTheme.warning)
                     }
                     if let errors = host.errors, !errors.isEmpty {
                         ForEach(errors, id: \.self) { Text($0).foregroundStyle(NSTheme.danger) }
                     }
-                    if let seen = host.backendsSeen, seen.count > 1 {
+                    if showNotes, let seen = host.backendsSeen, seen.count > 1 {
                         // Rules under a backend that is not the active one still exist; they
                         // are just not what decides the traffic.
                         Text("Also present: \(seen.joined(separator: ", ")).")
@@ -375,11 +540,25 @@ struct FirewallConfigView: View {
 
     // MARK: - Rules
 
-    @ViewBuilder
     private func rulesSection(_ title: String, _ list: [ConfigRuleInfo]) -> some View {
-        Section {
-            if list.isEmpty {
+        let open = title == "Outbound" ? $outboundOpen : $inboundOpen
+        // Filtered, never re-sorted: what is left is still in evaluation order.
+        let shown = list.filter { rule in
+            switch actionFilter {
+            case "Allow": return rule.isAllow
+            case "Block": return !rule.isAllow
+            default: return true
+            }
+        }
+        return Section {
+            if !open.wrappedValue {
+                EmptyView()
+            } else if list.isEmpty {
                 Text("No \(title.lowercased()) rules")
+                    .foregroundStyle(NSTheme.muted)
+                    .listRowBackground(NSTheme.row)
+            } else if shown.isEmpty {
+                Text("No \(actionFilter ?? "") rules \(title.lowercased())")
                     .foregroundStyle(NSTheme.muted)
                     .listRowBackground(NSTheme.row)
             } else {
@@ -387,10 +566,10 @@ struct FirewallConfigView: View {
                 // once per profile — so several rows can carry one key. Identity for the list
                 // has to survive that; the key itself still goes to the server untouched,
                 // where an ambiguous one is the server's to refuse.
-                ForEach(list.uniquedRows()) { row($0.value) }
+                ForEach(shown.uniquedRows()) { row($0.value) }
             }
 
-            if canWrite {
+            if canWrite, open.wrappedValue {
                 Button {
                     addRule(title == "Outbound" ? .outbound : .inbound)
                 } label: {
@@ -400,14 +579,10 @@ struct FirewallConfigView: View {
                 .listRowBackground(NSTheme.row)
             }
         } header: {
-            HStack {
-                Text(title)
-                Spacer()
-                Text("\(list.count)")
-            }
+            foldingHeader(title, shown: shown.count, of: list.count, open: open)
         } footer: {
             // Said once, under the second list rather than under each.
-            if title == "Outbound" {
+            if title == "Outbound", showNotes {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(host == nil
                          ? "Blocks the engine wrote come first, then rules configured here. Addresses are sources on an inbound rule, destinations on an outbound one."
@@ -586,13 +761,14 @@ struct FirewallConfigView: View {
     @ViewBuilder
     private var listenersSection: some View {
         if !listeners.isEmpty || host != nil {
+            let shown = listeners.filter { exposureFilter == nil || exposureBucket($0) == exposureFilter }
             Section {
-                if listeners.isEmpty {
+                if listeners.isEmpty, listeningOpen {
                     Text("No listening sockets reported.")
                         .foregroundStyle(NSTheme.muted)
                         .listRowBackground(NSTheme.row)
                 }
-                ForEach(listeners.uniquedRows()) { entry in
+                ForEach(listeningOpen ? shown.uniquedRows() : []) { entry in
                     let listener = entry.value
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(spacing: 6) {
@@ -640,13 +816,9 @@ struct FirewallConfigView: View {
                     }
                 }
             } header: {
-                HStack {
-                    Text("Listening")
-                    Spacer()
-                    Text("\(listeners.count)")
-                }
+                foldingHeader("Listening", shown: shown.count, of: listeners.count, open: $listeningOpen)
             } footer: {
-                VStack(alignment: .leading, spacing: 4) {
+                if showNotes { VStack(alignment: .leading, spacing: 4) {
                     Text(listenerSummary)
                     Text("What is accepting connections, and what the inbound rules do to traffic arriving at it. Open means reachable from anywhere; Local only means bound to this machine; Not allowed means nothing admits it, however loudly it is listening.")
                     // The point of listing the sockets beside the rules: a rule here is written
@@ -658,7 +830,7 @@ struct FirewallConfigView: View {
                     Text(canWrite
                          ? "One row per bind address. Tap a row — or swipe it — to start an inbound rule for that socket's protocol and port."
                          : "One row per bind address. Starting a rule from a socket needs a server that can write rules — see the notice above.")
-                }
+                } }
             }
         }
     }

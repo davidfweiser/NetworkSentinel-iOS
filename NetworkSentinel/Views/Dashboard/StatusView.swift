@@ -21,7 +21,11 @@ struct StatusView: View {
     /// Handing over to the Settings screen. Enforcement and Detection used to be a sheet and
     /// a push of this app's own devising; they are groups on the console's Settings page, so
     /// the rows that summarise them here open that page rather than a second copy of it.
-    var onOpenSettings: () -> Void
+    var onOpenSettings: (SettingsGroupID) -> Void
+    /// Handing over to any other screen by its console name. The four counts in the
+    /// instrument panel are each the size of a list, and a number you cannot tap to see what
+    /// it is counting sends you to the menu to go and find it.
+    var onOpen: (RailEntry) -> Void = { _ in }
 
     @Namespace private var glassNamespace
 
@@ -410,14 +414,15 @@ struct StatusView: View {
     private var instrumentPanel: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .top, spacing: 0) {
-                instrument("\(stats?.activeConnections ?? 0)", "Conns", tint: NSTheme.text)
-                instrument("\(stats?.remoteHosts ?? 0)", "Hosts", tint: NSTheme.text)
+                instrument("\(stats?.activeConnections ?? 0)", "Conns", tint: NSTheme.text, opens: .connections)
+                instrument("\(stats?.remoteHosts ?? 0)", "Hosts", tint: NSTheme.text, opens: .hosts)
                 instrument(
                     "\(stats?.threatsToday ?? 0)",
                     "Threats",
-                    tint: (stats?.highThreats ?? 0) > 0 ? NSTheme.danger : NSTheme.text
+                    tint: (stats?.highThreats ?? 0) > 0 ? NSTheme.danger : NSTheme.text,
+                    opens: .threats
                 )
-                instrument("\(stats?.listeningPorts ?? 0)", "Ports", tint: NSTheme.text)
+                instrument("\(stats?.listeningPorts ?? 0)", "Ports", tint: NSTheme.text, opens: .ports)
             }
 
             if let activity = model.state?.activity, !activity.isEmpty {
@@ -437,22 +442,32 @@ struct StatusView: View {
         )
     }
 
-    private func instrument(_ value: String, _ label: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(value)
-                .font(.readout(24, weight: .bold))
-                .foregroundStyle(tint)
-                .contentTransition(.numericText())
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(label)
-                .font(.system(size: 9, weight: .medium))
-                .textCase(.uppercase)
-                .tracking(0.9)
+    private func instrument(_ value: String, _ label: String, tint: Color, opens entry: RailEntry) -> some View {
+        Button {
+            onOpen(entry)
+        } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(value)
+                    .font(.readout(24, weight: .bold))
+                    .foregroundStyle(tint)
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                HStack(spacing: 3) {
+                    Text(label)
+                        .font(.system(size: 9, weight: .medium))
+                        .textCase(.uppercase)
+                        .tracking(0.9)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 7, weight: .bold))
+                }
                 .foregroundStyle(NSTheme.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(value) \(label). Open \(entry.title).")
     }
 
     // MARK: - Data flow (web 0.7+)
@@ -560,7 +575,7 @@ struct StatusView: View {
 
     @ViewBuilder
     private var destinationRows: some View {
-        Button(action: onOpenSettings) {
+        Button { onOpenSettings(.autoBlock) } label: {
             destinationRow(
                 icon: "hand.raised.fill",
                 tint: autoBlockTint,
@@ -569,7 +584,7 @@ struct StatusView: View {
             )
         }
 
-        Button(action: onOpenSettings) {
+        Button { onOpenSettings(.intrusion) } label: {
             destinationRow(
                 icon: "dot.radiowaves.left.and.right",
                 tint: NSTheme.signal,
